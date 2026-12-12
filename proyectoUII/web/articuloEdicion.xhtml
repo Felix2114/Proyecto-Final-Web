@@ -1,0 +1,179 @@
+<?xml version='1.0' encoding='UTF-8' ?> 
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:ui="http://java.sun.com/jsf/facelets"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:c="http://java.sun.com/jsp/jstl/core"
+      xmlns:f="http://java.sun.com/jsf/core">
+    <ui:composition template="/WEB-INF/facelets/templates/plantilla.xhtml">
+        <ui:define name="cuerpo">
+            <div id="left">
+                <p><h:graphicImage url="images/img51.jpg" class="img_l" /><h:outputText value="Cat&aacute;logo" class=" span_cont"/><br /></p>
+                <p><h:outputText value="${oEdicion.ope} art&iacute;culo"/></p>
+                <p><h:outputText value="&nbsp;"/></p>
+                <p><h:outputText value="&nbsp;"/></p>
+                <p><br/><br/></p>
+                <div style="height:8px"></div>
+                <h:form>
+                    <c:choose>
+                        <c:when test="${oEdicion.ope=='modificar' and oIdentificado.administrador}">
+                            <h:panelGrid columns="1">
+                                <h:graphicImage class="imgImagen" url="imagenes/#{oEdicion.articulo.imagen}.jpg"/>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Clave:" for="txtClave"/><br/>
+                                    <h:inputText class="fondo" id="txtClave" value="#{oEdicion.articulo.clave}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Nombre:" for="txtNombre"/><br/>
+                                    <h:inputText class="fondo" id="txtNombre" value="#{oEdicion.articulo.nombre}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Marca:" for="txtMarca"/><br/>
+                                    <h:inputText class="fondo" id="txtMarca" value="#{oEdicion.articulo.marca}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Categor&iacute;a:" for="txtCategoria"/><br/>
+                                    <h:inputText class="fondo" id="txtCategoria" value="#{oEdicion.articulo.tipo}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Precio:" for="txtPrecio"/><br/>
+                                    <h:inputText class="fondo" id="txtPrecio" value="#{oEdicion.articulo.precio}" required="true">
+                                        <f:convertNumber maxFractionDigits="2"/>
+                                    </h:inputText>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Existencia:" for="txtExistencia"/><br/>
+                                    <h:inputText class="fondo" id="txtExistencia" value="#{oEdicion.articulo.existencia}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Fecha:" for="txtFecha"/><br/>
+                                    <h:inputText class="fondo" id="txtFecha" value="#{oEdicion.articulo.fechaSalida}" required="true">
+                                        <f:validator validatorId="modelo.ValidarFechaSalida"/>
+                                        <f:convertDateTime type="date" dateStyle="medium" pattern="yyy-MM-dd"/>
+                                    </h:inputText>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Requisitos de hardware:" for="txtRequisitosHW"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" id="txtRequisitosHW" value="#{oEdicion.articulo.requisitosHW}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Requisitos de software:" for="txtRequisitosSW"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" id="txtRequisitosSW" value="#{oEdicion.articulo.requisitosSW}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Descripci&oacute;n:" for="txtDescripcion"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" rows="10" cols="68" id="txtDescripcion" value="#{oEdicion.articulo.descripcion}" required="true"/>
+                                </h:panelGroup>
+                                <h:commandButton class="submit2" value="#{oEdicion.descOpe}" action="#{oEdicion.almacena}"/>
+                            </h:panelGrid>
+                        </c:when>
+                        <c:when test="${oEdicion.ope=='eliminar' and oIdentificado.administrador}">
+                            <h:panelGrid columns="1">
+                                <h:graphicImage class="imgImagen" url="imagenes/#{oEdicion.articulo.imagen}.jpg"/>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Clave:" for="txtClave"/><br/>
+                                    <h:inputText class="fondo" id="txtClave" value="#{oEdicion.articulo.clave}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Nombre:" for="txtNombre"/><br/>
+                                    <h:inputText class="fondo" id="txtNombre" value="#{oEdicion.articulo.nombre}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Marca:" for="txtMarca"/><br/>
+                                    <h:inputText class="fondo" id="txtMarca" value="#{oEdicion.articulo.marca}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Categor&iacute;a:" for="txtCategoria"/><br/>
+                                    <h:inputText class="fondo" id="txtCategoria" value="#{oEdicion.articulo.tipo}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Precio:" for="txtPrecio"/><br/>
+                                    <h:inputText class="fondo" id="txtPrecio" value="#{oEdicion.articulo.precio}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Existencia:" for="txtExistencia"/><br/>
+                                    <h:inputText class="fondo" id="txtExistencia" value="#{oEdicion.articulo.existencia}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Fecha:" for="txtFecha"/><br/>
+                                    <h:inputText class="fondo" id="txtFecha" value="#{oEdicion.articulo.fechaSalida}" disabled="true">
+                                        <f:convertDateTime type="date" pattern="YYYY-MM-dd"/>
+                                    </h:inputText>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Requisitos de hardware:" for="txtRequisitosHW"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" id="txtRequisitosHW" value="#{oEdicion.articulo.requisitosHW}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Requisitos de software:" for="txtRequisitosSW"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" id="txtRequisitosSW" value="#{oEdicion.articulo.requisitosSW}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Descripci&oacute;n:" for="txtDescripcion"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" rows="10" cols="68" id="txtDescripcion" value="#{oEdicion.articulo.descripcion}" disabled="true"/>
+                                </h:panelGroup>
+                                <h:commandButton class="submit2" value="#{oEdicion.descOpe}" action="#{oEdicion.almacena}"/>
+                            </h:panelGrid>
+                        </c:when>
+                        <c:when test="${oEdicion.ope=='insertar' and oIdentificado.administrador}">
+                            <h:panelGrid columns="1">
+                                <h:graphicImage class="imgImagen" url="imagenes/#{oEdicion.articulo.imagen}.jpg"/>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Clave:" for="txtClave"/><br/>
+                                    <h:inputText class="fondo" id="txtClave" value="#{oEdicion.articulo.clave}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Nombre:" for="txtNombre"/><br/>
+                                    <h:inputText class="fondo" id="txtNombre" value="#{oEdicion.articulo.nombre}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Marca:" for="txtMarca"/><br/>
+                                    <h:inputText class="fondo" id="txtMarca" value="#{oEdicion.articulo.marca}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Categor&iacute;a:" for="txtCategoria"/><br/>
+                                    <h:inputText class="fondo" id="txtCategoria" value="#{oEdicion.articulo.tipo}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Precio:" for="txtPrecio"/><br/>
+                                    <h:inputText class="fondo" id="txtPrecio" value="#{oEdicion.articulo.precio}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Existencia:" for="txtExistencia"/><br/>
+                                    <h:inputText class="fondo" id="txtExistencia" value="#{oEdicion.articulo.existencia}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Fecha:" for="txtFecha"/><br/>
+                                    <h:inputText class="fondo" id="txtFecha" value="#{oEdicion.articulo.fechaSalida}" required="true">
+                                        <f:convertDateTime type="date" pattern="YYYY-MM-dd"/>
+                                    </h:inputText>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Requisitos de hardware:" for="txtRequisitosHW"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" id="txtRequisitosHW" value="#{oEdicion.articulo.requisitosHW}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Requisitos de software:" for="txtRequisitosSW"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" id="txtRequisitosSW" value="#{oEdicion.articulo.requisitosSW}" required="true"/>
+                                </h:panelGroup>
+                                <h:panelGroup>
+                                    <h:outputLabel value="Descripci&oacute;n:" for="txtDescripcion"/><br/>
+                                    <h:inputTextarea class="fondo" style="resize:none;" rows="10" cols="68" id="txtDescripcion" value="#{oEdicion.articulo.descripcion}" required="true"/>
+                                </h:panelGroup>
+                                <h:commandButton class="submit2" value="#{oEdicion.descOpe}" action="#{oEdicion.almacena}"/>
+                            </h:panelGrid>
+                        </c:when>
+                        <c:when test="${ oIdentificado.cliente or !oIdentificado.identificado }">
+                            <h:outputText value="Secci&oacute;n restringida"/>
+                            <br/>
+                            <h:link value="Men&uacute; principal" outcome="index"/>
+                        </c:when>
+                        <c:otherwise>
+                            <h:outputText value="No existe el art&iacute;culo"/>
+                        </c:otherwise>
+                    </c:choose>
+                </h:form>
+            </div>
+        </ui:define>
+    </ui:composition>
+</html>

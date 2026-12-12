@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:f="http://java.sun.com/jsf/core"
+      xmlns:c="http://java.sun.com/jsp/jstl/core">
+    <div id="login">
+        <h:form>
+            <h:panelGrid columns="2">
+                <c:choose>
+                    <c:when test="${!oIdentificado.identificado}">
+                        <h:outputText value="Usuario: " rendered="${!oIdentificado.identificado}"/>
+                        <h:inputText class="fondo2" id="txtCve" value="#{oLogin.cve}" required="true" rendered="${!oIdentificado.identificado}">
+                            <f:validateLength minimum="3" maximum="20" rendered="${!oIdentificado.identificado}"/>
+                        </h:inputText>
+                        <h:outputText value="Contrase&ntilde;a: " rendered="${!oIdentificado.identificado}"/>
+                        <h:inputSecret class="fondo2" id="txtPwd" value="#{oLogin.pwd}" rendered="${!oIdentificado.identificado}">
+                            <f:validateLength minimum="6" maximum="12" rendered="${!oIdentificado.identificado}"/>
+                        </h:inputSecret>
+                        <br/>
+                        <h:commandButton class="submit2" value="Login" action="#{oLogin.login}" rendered="${!oIdentificado.identificado}"/>
+                    </c:when>
+                    <c:otherwise>
+                        <h:outputText value="Bienvenido #{oIdentificado.usuario.clave}" rendered="${oIdentificado.identificado}"/>
+                        <br/>
+                        <h:commandButton class="submit2" value="Logout" action="#{oLogin.logout}" rendered="${oIdentificado.identificado}"/>
+                    </c:otherwise>
+                </c:choose>
+            </h:panelGrid>
+	</h:form>
+    </div>
+</html>

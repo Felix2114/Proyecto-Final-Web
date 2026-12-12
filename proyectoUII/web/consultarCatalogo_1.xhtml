@@ -1,0 +1,66 @@
+<?xml version='1.0' encoding='UTF-8' ?> 
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:ui="http://java.sun.com/jsf/facelets"
+      xmlns:h="http://java.sun.com/jsf/html">
+    <ui:composition template="/WEB-INF/facelets/templates/plantilla.xhtml">
+        <ui:define name="cuerpo">
+            <div id="left">
+                <p><span class=" span_cont"><img src="images/img51.jpg" class="img_l" />Cat&aacute;logo</span><br /></p>
+                <p>S&oacute;lo los clientes registrados pueden comprar.</p>
+                <p>&nbsp;</p>
+                <p>&nbsp;</p>
+                <p><br/><br/></p>
+                <div style="height:8px"></div>
+                <form action="compraRealizada.html" method="get">
+                    <table width="650" border="1">
+                        <tr>
+                            <td colspan="6" width="650px" class="imgImagen" align="center" id="img0"><img src="imagenes/office2010.jpg"/></td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" width="325px" align="center" class="txtClave" id="txtClave0">SW00001</td>
+                            <td colspan="3" width="325px" align="center" class="txtNombre">Office 2010</td>
+                        </tr>
+                        <tr>
+                            <td width="108.3px" align="center" class="txtMarca">Microsoft</td>
+                            <td width="108.3px" align="center" class="txtCategoria">Ofim&aacute;tica</td>
+                            <td width="108.3px" align="center" class="txtPrecio" id="fPrecio0">$3,000.00</td>
+                            <td>
+                                <table>
+                                    <tr><td align="center">Existencia</td></tr>
+                                    <tr>
+                                        <td width="108.3px" align="center" class="txtExistencia" id="nExistencia0">4</td>
+                                    </tr>
+                                </table>
+                            </td>
+                            <td width="108.3px" align="center" class="txtFecha" id="dFecha0">2015-03-15</td>
+                            <td width="108.3px" align="center" class="txtSeleccion" id="chSeleccion0"></td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" width="325px" class="txtRequisitosHW">
+                                Procesador: 500 MHz<br/>
+                                RAM: 256 MB<br/>
+                                Disco duro: 3 GB<br/>
+                                Monitor: 1024 x 576<br/>
+                            </td>
+                            <td colspan="3" width="325px" class="txtRequisitosSW">
+                                Sistema operativo: Windows XP SP3 (32 bits) en adelante<br/>
+                                Adicionales: Internet Explorer 6
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="6" align="justify" class="txtDescripcion">
+                                <p>Microsoft Office 2010 (nombre c&oacute;digo Office 14) es una versi&oacute;n de la suite ofim&aacute;tica Microsoft Office de Microsoft y sucesora de Microsoft Office 2007. Office 2010 incluye compatibilidad extendida para diversos formatos de archivos, actualizaciones de la interfaz de usuario, y una experiencia de usuario refinada. Es compatible con Windows XP SP3 (32-bit), Windows Vista SP1 y Windows 7. Por primera vez y con la introducci&oacute;n de Office 2010, la suite est&aacute; disponible en una compilaci&oacute;n para arquitecturas de 64 bits, aunque s&oacute;lo para los sistemas operativos de n&uacute;cleo NT 6.x, como Windows Vista, Windows 7 y Windows Server 2008/2008 R2. Los sistemas operativos de 64 bits anteriores de n&uacute;cleo NT 5.x como Windows XP Professional x64 Edition y Windows Server 2003/2003 R2 no est&aacute;n soportados oficialmente.</p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td id="boton" colspan="6" align="right"></td>
+                        </tr>
+                    </table>
+                </form>
+                <div style="height:10px"></div>
+                <div style="height:15px; width: 100%"></div>
+            </div>
+        </ui:define>
+    </ui:composition>
+</html>

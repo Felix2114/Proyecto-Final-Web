@@ -1,0 +1,103 @@
+<?xml version='1.0' encoding='UTF-8' ?> 
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:ui="http://java.sun.com/jsf/facelets"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:c="http://java.sun.com/jsp/jstl/core"
+      xmlns:f="http://java.sun.com/jsf/core">
+    <ui:composition template="/WEB-INF/facelets/templates/plantilla.xhtml">
+        <ui:define name="cuerpo">
+            <div id="left">
+                <p><h:graphicImage url="images/img51.jpg" class="img_l" /><h:outputText value="Cat&aacute;logo" class=" span_cont"/><br /></p>
+                <p><h:outputText value="S&oacute;lo los clientes registrados pueden comprar."/></p>
+                <p><h:outputText value="&nbsp;"/></p>
+                <p><h:outputText value="&nbsp;"/></p>
+                <p><br/><br/></p>
+                <div style="height:8px"></div>
+                <c:set var="i" value="0"/>
+                <h:form>
+                    <h:dataTable value="#{oConsArticulos.lista}" var="oArt" border="1" width="650">
+                        <h:column>
+                            <!--<h:panelGrid>-->
+                                <h:graphicImage class="imgImagen" url="imagenes/#{oArt.imagen}.jpg"/>
+                                <h:panelGrid columns="2">
+                                    <h:outputText class="txtClave" value="#{oArt.clave}"/>
+                                    <h:outputText class="txtNombre" value="#{oArt.nombre}"/>
+                                </h:panelGrid>
+                                <h:panelGrid columns="6">
+                                    <h:outputText class="txtMarca" value="#{oArt.marca}" align="center"/>
+                                    <h:outputText class="txtCategoria" value="#{oArt.tipo}"/>
+                                    <h:outputText class="txtPrecio" value="#{oArt.precio}"/>
+                                    <h:panelGroup>
+                                        <h:outputText value="Existencia"/>
+                                        <br/>
+                                        <h:outputText class="txtExistencia" value="#{oArt.existencia}"/>
+                                    </h:panelGroup>
+                                    <h:panelGroup>
+                                        <h:outputText class="txtFecha" value="#{oArt.fechaSalida}"/>
+                                        <c:if test="#{!oArt.publicado}">
+                                            <br/><p><h:outputText style="color:red" class="txtFecha" value="* El producto a&uacute;n no sale a la venta" rendered="#{!oArt.disponible}"/></p>
+                                        </c:if>
+                                    </h:panelGroup>
+                                    <c:choose>
+                                        <c:when test="${oIdentificado.identificado}">
+                                            <c:choose>
+                                                <c:when test="${oIdentificado.cliente}">
+                                                    <h:panelGroup class="txtSeleccion">
+                                                        <h:outputText value="Cantidad" rendered="${oIdentificado.cliente}"/>
+                                                        <br/>
+                                                        <h:inputText class="fondo2" id="nCantidad#{i}" rendered="${oIdentificado.cliente}"/>
+                                                        <br/>
+                                                        <h:inputHidden id="hClave${i}" value="#{oArt.clave}" name="hClave${i}" rendered="${oIdentificado.cliente}"/>
+                                                        <c:choose>
+                                                            <c:when test="${oArt.disponible}">
+                                                                <h:selectBooleanCheckbox id="checkbox${i}" name="cbCantidad${i}" rendered="${oIdentificado.cliente}"/>
+                                                                <h:outputText value="Agregar al carrito"/>
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                <h:selectBooleanCheckbox id="checkbox${i}" name="cbApartado${i}" rendered="${oIdentificado.cliente}"/>
+                                                                <h:outputText value="Apartar" rendered="${oIdentificado.cliente}"/>
+                                                            </c:otherwise>
+                                                        </c:choose>
+                                                        <br/>
+                                                    </h:panelGroup>
+                                                </c:when>
+                                                <c:when test="${oIdentificado.administrador}">
+                                                    <h:panelGroup class="txtSeleccion">
+                                                        <h:commandButton class="submit2" value="Modificar" action="usuarioEdicion" rendered="${oIdentificado.administrador}">
+                                                            <f:setPropertyActionListener target="#{oEdicion.ope}" value="modificar" rendered="${oIdentificado.administrador}"/>
+                                                            <f:setPropertyActionListener target="#{oEdicion.cveArticulo}" value="#{oArt.clave}" rendered="${oIdentificado.administrador}"/>
+                                                        </h:commandButton>
+                                                        <br/>
+                                                        <h:commandButton class="submit2" value="Eliminar" action="usuarioEdicion" rendered="${oIdentificado.administrador}">
+                                                            <f:setPropertyActionListener target="#{oEdicion.ope}" value="eliminar" rendered="${oIdentificado.administrador}"/>
+                                                            <f:setPropertyActionListener target="#{oEdicion.cveArticulo}" value="#{oArt.clave}" rendered="${oIdentificado.administrador}"/>
+                                                        </h:commandButton>
+                                                    </h:panelGroup>
+                                                </c:when>
+                                            </c:choose>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <h:outputText value="" rendered="${!oIdentificado.identificado}"/>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </h:panelGrid>
+                                <h:panelGrid columns="2">
+                                    <h:outputText class="txtRequisitosHW" value="#{oArt.requisitosHW}"/>
+                                    <h:outputText class="txtRequisitosSW" value="#{oArt.requisitosSW}"/>
+                                </h:panelGrid>
+                                <h:outputText class="txtDescripcion" value="#{oArt.descripcion}"/>
+                            <!--</h:panelGrid>-->
+                        </h:column>
+                        <tr>
+                            <td id="boton" colspan="6" align="right"></td>
+                        </tr>
+                        <c:set var="i" value="${i+1}"/>
+                    </h:dataTable>
+                </h:form>
+                <div style="height:10px"></div>
+                <div style="height:15px; width: 100%"></div>
+            </div>
+        </ui:define>
+    </ui:composition>
+</html>

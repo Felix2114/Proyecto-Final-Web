@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:f="http://java.sun.com/jsf/core"
+      xmlns:c="http://java.sun.com/jsp/jstl/core">
+    <div id="buttons">
+        <h:link value="Inicio" outcome="index" class="but"/>
+        <!--<div class="but_razd"></div>
+        <h:link value="Cat&aacute;logo" outcome="consultarCatalogo"/>-->
+        <!--<div class="but_razd"></div>
+        <c:choose>
+            <c:when test="${!oIdentificado.identificado}">
+                <h:link value="Registro" outcome="registrarCliente"/>
+            </c:when>
+            <c:otherwise>
+                <h:link value="Perfil" outcome="registrarCliente"/>
+            </c:otherwise>
+        </c:choose>-->
+        <div class="but_razd" ></div>
+        <h:link value="Consultar cat&aacute;logo" outcome="consultarCatalogo"/>
+        <div class="but_razd" ></div>
+        <c:choose>
+            <c:when test="${ !oIdentificado.identificado}">
+                <h:link value="Login" outcome="login"/>
+            </c:when>
+            <c:otherwise>
+                <h:form>
+                    <h:commandLink value="Logout" action="#{oLogin.logout}" rendered="${oIdentificado.identificado}"/>
+                    <div class="but_razd"></div>
+                    <p><h:outputText value="Bienvenido #{oIdentificado.usuario.clave}" rendered="${oIdentificado.identificado}"/></p>
+                </h:form>
+            </c:otherwise>
+        </c:choose>
+    </div>
+</html>

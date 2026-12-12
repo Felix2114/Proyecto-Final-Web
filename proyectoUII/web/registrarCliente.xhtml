@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='UTF-8' ?> 
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:ui="http://java.sun.com/jsf/facelets"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:f="http://java.sun.com/jsf/core">
+    <ui:composition template="/WEB-INF/facelets/templates/plantilla.xhtml">
+        <ui:define name="cuerpo">
+            <div id="left">
+                <p><h:graphicImage url="images/img51.jpg" class="img_l"/><h:outputText class="span_cont" value="Registro de clientes"/><br /></p>
+                <p><h:outputText value="Para darle un mejor servicio, registre sus datos. asdfafds"/></p>
+                <p><h:outputText value="&nbsp;"/></p>
+                <p><h:outputText value="&nbsp;"/></p>
+                <p><br/><br/></p>
+                <div style="height:8px"></div>
+                <h:form>
+                    <h:panelGrid>
+                        <h:outputText id="avisoNick"/>
+                        <h:outputText class="txtTexto" value="Nombre de la cuenta:"/>
+                        <h:inputText id="txtNick" class="fondo" name="txtNick"/>
+                        
+                        <h:outputText id="avisoPsswd"/>
+                        <h:outputText class="txtTexto" value="Contrase&ntilde;a:"/>
+                        <h:inputSecret id="txtPsswd1" class="fondo" name="txtPsswd1"/>
+                        <h:outputText class="txtTexto" value="Repetir contrase&ntilde;a:"/>
+                        <h:inputSecret id="txtPsswd2" class="fondo" name="txtPsswd2"/>
+
+                        <h:outputText id="avisoNom"/>
+                        <h:outputText class="txtTexto" value="Nombre:"/>
+                        <h:inputText id="txtNom" class="fondo" name="txtNom"/>
+
+                        <h:outputText id="avisoApP"/>
+                        <h:outputText class="txtTexto" value="Apellido paterno:"/>
+                        <h:inputText id="txtApP" class="fondo" name="txtApP"/>
+
+                        <h:outputText id="avisoApM"/>
+                        <h:outputText class="txtTexto" value="Apellido materno:"/>
+                        <h:inputText id="txtApM" class="fondo" name="txtApM"/>
+                        
+                        <h:outputText id="avisoTel"/>
+                        <h:outputText class="txtTexto" value="Tel&eacute;fono fijo:"/>
+                        <h:inputText id="txtTel" class="fondo" name="txtTel"/>
+
+                        <h:outputText id="avisoCel"/>
+                        <h:outputText class="txtTexto" value="Tel&eacute;fono celular:"/>
+                        <h:inputText id="txtCel" class="fondo" name="txtCel"/>
+
+                        <h:outputText id="avisoCorreoE"/>
+                        <h:outputText class="txtTexto" value="Correo electr&oacute;nico:"/>
+                        <h:inputText id="txtCorreoE" class="fondo" name="txtCorreoE"/>
+                            
+                        <f:facet name="footer">
+                            <h:commandButton class="submit2" value="Enviar" action="clienteRegistrado"
+                                             onclick="return validar(txtNick.value, txtPsswd1.value, txtPsswd2.value, txtNom.value, txtApP.value, txtApM.value, txtTel.value, txtCel.value, txtCorreoE.value);"/>
+                        </f:facet>
+                    </h:panelGrid>
+                </h:form>
+            </div>
+        </ui:define>
+    </ui:composition>
+</html>

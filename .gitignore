@@ -1,0 +1,24 @@
+# Salidas de compilación del proyecto NetBeans original.
+/proyectoUII/build/
+/proyectoUII/dist/
+
+# Salidas de compilación Maven que se generen en el futuro.
+target/
+
+# Configuración local de NetBeans.
+**/nbproject/private/
+
+# Configuración local de entorno; se permiten plantillas de ejemplo.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Archivos temporales y locales habituales.
+*.class
+*.log
+*.tmp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
