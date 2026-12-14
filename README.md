@@ -6,6 +6,7 @@ Proyecto web heredado de catálogo de software, desarrollado con JavaServer Face
 
 - `proyectoUII/`: código Java, vistas, recursos y configuración original de NetBeans y Ant.
 - `script/`: scripts históricos de creación y llenado de la base de datos.
+- `script/pruebas/`: scripts UTF-8 y verificación aislada para PostgreSQL 16; consulta su [guía de uso](script/pruebas/README.md).
 - `imagenes/`: imágenes de los diagramas originales.
 - `VP/`: proyecto original de Visual Paradigm y revisiones históricas.
 
@@ -16,3 +17,5 @@ Los scripts y el código incluyen usuarios y contraseñas heredados de ejemplo. 
 Las carpetas generadas `proyectoUII/build/` y `proyectoUII/dist/` no se versionan. La copia recibida de `build/` contiene bibliotecas antiguas y `dist/` contiene un WAR histórico; por ello, un clon de esta línea base no incluye esos artefactos ni garantiza por sí solo la compilación o ejecución de la versión original. El procedimiento reproducible se documentará después de verificarlo.
 
 Este proyecto todavía no se ha migrado ni se ha comprobado su ejecución en Java 17 o GlassFish como parte de esta línea base.
+
+Para comprobar los scripts de prueba sin usar el servidor PostgreSQL existente, ejecuta `python3 script/pruebas/verificar_aislado.py`. La verificación crea y elimina un clúster temporal privado; no deja una base persistente. Los requisitos, la preparación opcional de una base persistente y las cuentas ficticias están documentados en la guía de pruebas. La aplicación heredada todavía no está configurada para usar esa base.
