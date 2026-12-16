@@ -105,7 +105,7 @@ Se compiló una sola vez con JDK 17 y `--release 17`; se desplegó el mismo WAR,
 
 | Prueba | GlassFish 7.1.1 + Java 17 | GlassFish 8.0.5 + Java 21 |
 | --- | --- | --- |
-| Compilación del WAR | Aprobada; 16 pruebas Java | Mismo WAR compilado para Java 17 |
+| Compilación del WAR | Aprobada; 34 pruebas Java | Mismo WAR compilado para Java 17 |
 | Despliegue e inicio | Aprobados | Aprobados |
 | Catálogo público | Aprobado | Aprobado |
 | Login y logout | Aprobados | Aprobados |
@@ -143,6 +143,20 @@ En **Consultar catálogo**, escribe parte del nombre, la marca o la categoría y
 Los valores se pasan a PostgreSQL mediante parámetros; `%`, `_` y `!` se buscan como caracteres literales. La búsqueda utiliza `ILIKE`: las reglas concretas de mayúsculas y minúsculas dependen de la configuración regional de la base, y los acentos no se eliminan. Se ordena por nombre y después por clave única para desempatar. La base cuenta los resultados y devuelve solo la página solicitada con `LIMIT` y `OFFSET`; ambas consultas comparten una instantánea de lectura. Entre páginas, las altas o bajas concurrentes pueden desplazar resultados. Al filtrar o limpiar se vuelve a la primera página. Al regresar de una edición se abre una vista nueva con filtros vacíos; vuelve a filtrar si lo necesitas.
 
 La prueba aislada comprueba filtros combinados, sin resultados, caracteres especiales, bajas lógicas, páginas con menos de 10, exactamente 10 y más de 10 resultados, última página y empates de nombre. La prueba HTTP añade navegación, cambio de filtros desde otra página, limpieza, edición por administrador y separación de sesiones y vistas. Se ejecuta con el comando de verificación aislada indicado arriba, por separado de `mvn verify`. Las variantes históricas `consultarCatalogo_1.xhtml` y `consultarCatalogo_2.xhtml` siguen siendo prototipos y no incorporan esta función.
+
+## Pruebas automatizadas
+
+Las pruebas están en `compilacion-maven/src/test/`:
+
+| Tipo | Cobertura | Ejecución |
+| --- | --- | --- |
+| JUnit | Validadores, fechas recibidas como `Date`, límites y cálculo de páginas, preparación de filtros, autorización, configuración JDBC y serialización | `mvn -f compilacion-maven/pom.xml clean verify` con JDK 17 |
+| Integración JDBC y HTTP | PostgreSQL, login, catálogo, CRUD, baja lógica, filtros, sesiones, permisos y despliegue GlassFish | `verificar_cdi_aislado.py`, después de compilar |
+| Contenido del WAR | Bytecode Java 17, controlador JDBC y ausencia de bibliotecas Faces empaquetadas | `python3 compilacion-maven/src/test/python/verificar_war.py` |
+
+Las pruebas JUnit simulan las dependencias externas y no necesitan iniciar PostgreSQL ni GlassFish. La prueba de integración requiere Python 3, ejecutables de PostgreSQL 16 y una distribución GlassFish; crea y destruye su propia base y dominio temporales. Los comandos completos para GlassFish 7 y 8 están en **Comparación de GlassFish 7 y 8**. Cada ejecución reconstruye datos ficticios; no usa la instancia persistente. Ejecuta las pruebas en secuencia y como usuario normal. **`mvn verify` no ejecuta por sí solo las pruebas JDBC ni HTTP**: `JdbcAisladoProbe` y `CatalogoAisladoProbe` se ejecutan mediante el script de integración.
+
+Las fechas imposibles como `2020-02-30` se rechazan durante la conversión de Faces, comprobada por HTTP. `ValidarFechaSalida` recibe un `Date` ya convertido y comprueba su representación; sus pruebas unitarias no pretenden validar por sí solas fechas de texto. Las pruebas no sustituyen una auditoría de seguridad ni una prueba de pasivación real de CDI.
 
 ## Vistas y configuración de GlassFish
 

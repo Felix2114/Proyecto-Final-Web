@@ -54,4 +54,15 @@ class FiltroAccesoTest {
         verify(chain).doFilter(request, response);
         verifyNoInteractions(response);
     }
+
+    @Test
+    void sesionSinBeanInyectadoNoAutoriza() throws Exception {
+        Field campo = FiltroAcceso.class.getDeclaredField("identificado");
+        campo.setAccessible(true);
+        campo.set(filtro, null);
+        when(request.getSession(false)).thenReturn(mock(HttpSession.class));
+        filtro.doFilter(request, response, chain);
+        verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
+        verifyNoInteractions(chain);
+    }
 }
