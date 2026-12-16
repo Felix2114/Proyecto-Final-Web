@@ -102,8 +102,8 @@
                 <version>3.4.0</version>
                 <configuration>
                     <warSourceDirectory>${project.basedir}/../proyectoUII/web</warSourceDirectory>
-                    <!-- No copiar bibliotecas locales heredadas; Maven aporta el driver. -->
-                    <warSourceExcludes>WEB-INF/lib/**</warSourceExcludes>
+                    <!-- El driver viene de Maven; context.xml es específico de Tomcat. -->
+                    <warSourceExcludes>WEB-INF/lib/**,META-INF/context.xml</warSourceExcludes>
                 </configuration>
             </plugin>
         </plugins>

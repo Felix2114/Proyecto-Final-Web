@@ -6,6 +6,7 @@ import jakarta.inject.Named;
 import jakarta.inject.Inject;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.faces.context.FacesContext;
+import jakarta.faces.application.FacesMessage;
 import jakarta.servlet.http.HttpSession;
 import modelo.Cliente;
 
@@ -40,11 +41,15 @@ public class LoginJB implements Serializable {
                 if (oUsu.buscarCvePwd()){
                     identificado.setUsuario(oUsu);
                 } else {
-                    sRet = "failure";
+                    FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(
+                            FacesMessage.SEVERITY_ERROR, "Usuario o contraseña incorrectos", null));
+                    sRet = null;
                 }
             }
         } catch(Exception e) {
-            sRet = "error";
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(
+                    FacesMessage.SEVERITY_ERROR, "No fue posible iniciar sesión", null));
+            sRet = null;
             e.printStackTrace();
         }
         return sRet;
