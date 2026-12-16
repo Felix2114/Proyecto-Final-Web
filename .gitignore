@@ -16,6 +16,8 @@ target/
 
 # Archivos temporales y locales habituales.
 *.class
+__pycache__/
+*.py[cod]
 *.log
 *.tmp
 *.swp

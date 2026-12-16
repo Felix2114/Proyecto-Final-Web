@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe de diagnóstico y plan de migración — SOFT W-LEARN</title>
+<style>
+@page { size: A4; margin: 17mm 16mm 18mm; @bottom-left { content: 'SOFT W-LEARN · Diagnóstico y plan'; color: #667085; font: 8pt 'Liberation Sans', sans-serif; } @bottom-right { content: 'Página ' counter(page); color: #667085; font: 8pt 'Liberation Sans', sans-serif; } }
+* { box-sizing: border-box; }
+body { font-family: 'Liberation Sans', sans-serif; color:#202b39; font-size: 10pt; line-height: 1.42; }
+h1,h2,h3 { color:#123456; line-height:1.17; break-after:avoid; }
+h1 { font-size:27pt; margin:0 0 8mm; } h2 { font-size:16pt; margin:8mm 0 3mm; padding-bottom:2mm; border-bottom:1px solid #bac9d5; } h3 { font-size:11.2pt; margin:5mm 0 2mm; }
+p { margin: 2.5mm 0; orphans:3; widows:3; } ul,ol { padding-left: 5mm; margin:2mm 0 4mm; } li { margin:1.3mm 0; }
+table { border-collapse:collapse; width:100%; margin:3mm 0 5mm; font-size:9pt; line-height:1.32; break-inside:avoid; } th { background:#e7eff5; color:#173d5b; text-align:left; } th,td { border:1px solid #cbd6df; padding:2mm; vertical-align:top; } tr { break-inside:avoid; } thead { display:table-header-group; }
+code { font-family:'Liberation Mono', monospace; font-size:8.6pt; overflow-wrap:anywhere; } a { color:#175b8a; text-decoration:none; overflow-wrap:anywhere; }
+.cover { min-height: 250mm; display:flex; flex-direction:column; justify-content:center; break-after:page; } .eyebrow { color:#386887; font-weight:bold; font-size:11pt; letter-spacing:1.3px; text-transform:uppercase; } .rule { width:40mm; border-top:3px solid #2b779b; margin:7mm 0; } .subtitle { color:#40566a; font-size:15pt; margin:0 0 12mm; } .meta { font-size:11pt; line-height:1.8; color:#465c6f; } .small { font-size:8.7pt; color:#526272; } .note { padding:3mm 4mm; border-left:3px solid #3985a8; background:#eef5f9; break-inside:avoid; } .warning { border-left-color:#bd7616; background:#fff8eb; } .no-break { break-inside:avoid; }
+</style>
+</head>
+<body>
+<section class="cover">
+<p class="eyebrow">Informe académico · Fase 1</p>
+<div class="rule"></div>
+<h1>Diagnóstico y plan<br>de migración</h1>
+<p class="subtitle">Aplicación web SOFT W-LEARN<br>Java, Jakarta EE y PostgreSQL</p>
+<p class="meta"><strong>Proyecto:</strong> Proyecto Editado<br><strong>Referencia histórica:</strong> actividad de Lenguajes Web, 2012<br><strong>Fecha de actualización:</strong> 16 de diciembre de 2026<br><strong>Estudiante:</strong> Felix Jose Hernandez Marrero<br><strong>Docente:</strong> Oscar Pulido Prieto<br><strong>Asignatura:</strong> DESARROLLO DE SISTEMAS WEB</p>
+<p class="small">El diagnóstico inicial se elaboró el 11 de diciembre de 2026. Este documento conserva esa perspectiva e incorpora, identificados como posteriores, los hallazgos y resultados registrados durante la migración.</p>
+</section>
+
+<h2>1. Introducción y objetivos</h2>
+<p>SOFT W-LEARN es una aplicación web heredada de 2012 para consultar un catálogo de software. El enunciado histórico solicita inicio de sesión, consulta pública y administración de artículos —alta, cambios y baja lógica— reservada a un administrador autenticado. La actividad actual exige migrar a Java 17 y Jakarta EE, conservar los flujos acordados, añadir una funcionalidad y documentar los resultados.</p>
+<p>Este informe identifica la situación de partida, las dependencias y riesgos, propone un orden de migración con esfuerzo estimado y distingue las observaciones iniciales de las pruebas realizadas después. La funcionalidad elegida posteriormente fue el filtrado y la paginación del catálogo.</p>
+<div class="note warning"><strong>Rúbrica:</strong> se revisó el enunciado facilitado y el desglose histórico de 2012, pero no se encontró la rúbrica de evaluación actual entre los archivos disponibles. Sus criterios y la fecha de entrega deben confirmarse con el docente. Los porcentajes y plazos de 2012 no se aplican automáticamente.</div>
+
+<h2>2. Alcance, método y línea base</h2>
+<p>El diagnóstico original se basó en inspección de fuentes, configuración NetBeans/Ant, vistas, descriptores, scripts y metadatos de bibliotecas históricas [E1]. Para distinguir lo recibido de lo modificado se utilizó como referencia el commit inicial <code>bfebd09</code>; los cambios posteriores se contrastaron con el historial, el README y el registro de cambios [E2]. No se modificó <em>Proyecto Original</em>.</p>
+<p>La revisión inicial fue estática: entonces no se habían ejecutado la aplicación ni los scripts. Posteriormente se reconstruyó una copia de las fuentes originales para compararla con la versión migrada, usando datos ficticios y PostgreSQL aislado [E3]. Esa copia se compiló con <code>--release 8</code> y se ejecutó en Tomcat 9.0.98; no garantiza reproducir el servidor, el JDK, la zona horaria ni los datos reales de 2012.</p>
+<p>El WAR histórico recibido no coincide con todas las vistas fuente, entre ellas login, catálogo y edición. Por ello la comparación documentada usa la reconstrucción de las fuentes, no el WAR histórico ni una instalación de producción. Los resultados solo acreditan los casos y entornos descritos.</p>
+
+<h2>3. Proyecto original y arquitectura</h2>
+<p>La aplicación se organizaba como proyecto web NetBeans/Ant para Tomcat y Java EE: vistas XHTML con Facelets, beans de presentación y sesión, clases de modelo y acceso JDBC a PostgreSQL. Se identificaron 7 vistas principales y variantes, 9 plantillas compartidas, validadores propios, recursos visuales, scripts SQL e imágenes y proyecto de Visual Paradigm.</p>
+<table><thead><tr><th>Componente</th><th>Responsabilidad y evidencia inicial</th></tr></thead><tbody>
+<tr><td>Presentación</td><td><code>index.xhtml</code>, <code>login.xhtml</code>, <code>consultarCatalogo.xhtml</code>, <code>articuloEdicion.xhtml</code>, variantes, registro de cliente y plantillas en <code>WEB-INF/facelets/templates</code>.</td></tr>
+<tr><td>Control y sesión</td><td>Beans <code>ConsultaArticulos</code>, <code>LoginJB</code>, <code>Identificado</code> y <code>EdicionArticulo</code>; filtro <code>FiltroAcceso</code> y validadores Faces.</td></tr>
+<tr><td>Modelo y datos</td><td><code>Articulo</code>, <code>Usuario</code>, <code>Cliente</code>, <code>Venta</code>, <code>Direccion</code> y <code>AccesoDatos</code>; cinco tablas relacionadas en PostgreSQL.</td></tr>
+<tr><td>Material adicional</td><td>Scripts históricos, imágenes, diagramas y proyecto Visual Paradigm. <code>build/</code> y <code>dist/</code> son salidas generadas y no deben confundirse con las fuentes.</td></tr>
+</tbody></table>
+<p>El código original contiene un formulario de cliente y variantes de catálogo, pero la inspección encontró destinos o vinculaciones incompletos. Registro y compra no pueden darse por terminados sin pruebas y desarrollo adicional.</p>
+
+<h2>4. Dependencias y decisiones de destino</h2>
+<table><thead><tr><th>Elemento encontrado</th><th>Diagnóstico y acción</th></tr></thead><tbody>
+<tr><td>Java <code>source=1.6</code>, <code>target=1.6</code></td><td>Configuración histórica en <code>nbproject/project.properties</code>. Preparar compilación reproducible con <code>--release 17</code>; esa configuración no acredita que el proyecto original compile sin cambios en 17.</td></tr>
+<tr><td>NetBeans/Ant; Tomcat y rutas locales</td><td>La compilación depende de bibliotecas configuradas en el IDE y de la instalación del servidor. Incorporar Maven, mantener fuentes y vistas y generar un WAR sin depender de rutas personales.</td></tr>
+<tr><td>JSF: referencia <code>libs.jsf20</code>; Mojarra 2.1.1-FCS observada en <code>build/</code></td><td>La versión hallada en una salida generada no identifica necesariamente el entorno original. Las implementaciones antiguas usan <code>javax</code>; evitar incluirlas en el WAR Jakarta y usar Faces proporcionado por GlassFish.</td></tr>
+<tr><td>JSTL <code>libs.jstl11</code>; manifiesto 1.1.2</td><td>Revisar etiquetas y compatibilidad con Jakarta Tags, sin empaquetar implementaciones duplicadas.</td></tr>
+<tr><td>Controlador PostgreSQL 9.1-901 JDBC4 en <code>build/</code></td><td>Dependencia heredada, no validada para el entorno objetivo. Sustituirla por una versión fijada y comprobada para Java 17; el proyecto migrado usa JDBC 42.7.15.</td></tr>
+<tr><td>Fuentes frente a artefactos generados</td><td>Los JAR de <code>build/</code> y el WAR de <code>dist/</code> sirven como evidencia histórica local; no forman una compilación reproducible ni viajan necesariamente con el repositorio.</td></tr>
+</tbody></table>
+<h3>4.1 Java 17 y GlassFish 8</h3>
+<p>GlassFish 7.1.1 se probó con Java 17 y corresponde a Jakarta EE 10; GlassFish 8.0.5 corresponde a Jakarta EE 11 y requiere Java 21 o superior [F1, F2]. Por tanto, no es válido afirmar que GlassFish 8 se ejecuta en Java 17. Se adoptó compilar el WAR con <code>--release 17</code> y probarlo en GlassFish 7 con Java 17 y en GlassFish 8 con Java 21. El nivel de compilación no demuestra por sí solo la compatibilidad: requiere despliegue y pruebas efectivas.</p>
+
+<h2>5. APIs y managed beans</h2>
+<p>En la línea base se localizaron <code>javax.faces.*</code> y <code>javax.servlet.*</code> en beans, validadores y filtros. Deben migrarse a <code>jakarta.faces.*</code> y <code>jakarta.servlet.*</code>. Los antiguos managed beans y ámbitos Faces deben sustituirse por CDI; no basta con cambiar imports. No debe reemplazarse <code>javax</code> globalmente: las API que aún pertenecen a Java SE se conservan; JDBC utiliza <code>java.sql</code> [F3, F4].</p>
+<table><thead><tr><th>Bean original</th><th>Nombre EL y cambio previsto</th><th>Verificación principal</th></tr></thead><tbody>
+<tr><td>ConsultaArticulos</td><td><code>oConsArticulos</code>; CDI <code>@Named</code> y ámbito de petición.</td><td>Consulta pública y resolución de la lista.</td></tr>
+<tr><td>LoginJB</td><td><code>oLogin</code>; CDI y ámbito de petición. Inyectar la identidad compartida.</td><td>Login válido e inválido y logout.</td></tr>
+<tr><td>Identificado</td><td><code>oIdentificado</code>; CDI y ámbito de sesión.</td><td>Estado coherente y aislamiento entre sesiones.</td></tr>
+<tr><td>EdicionArticulo</td><td><code>oEdicion</code>; CDI y ámbito de sesión inicialmente.</td><td>Alta, cambio, baja y revisión del estado de edición.</td></tr>
+</tbody></table>
+<p>En el original, <code>LoginJB</code> construía <code>Identificado</code> y lo guardaba manualmente en <code>HttpSession</code>. La migración debía evitar dos identidades para una misma sesión, invalidar correctamente al salir y revisar serialización. En la implementación posterior se conservan esos nombres EL y se inyecta el bean de sesión; la pasivación real de CDI no quedó demostrada.</p>
+
+<h2>6. Descriptores, vistas y validación</h2>
+<p><strong>Descriptor inicial.</strong> <code>web.xml</code> declaraba Servlet 3.0, <code>javax.faces.webapp.FacesServlet</code>, <code>/faces/*</code>, bienvenida <code>faces/index.xhtml</code> y sesión de 30 minutos; no registraba el filtro. El <code>context.xml</code> era específico de Tomcat. No se encontraron <code>faces-config.xml</code> ni <code>beans.xml</code> en la fuente original.</p>
+<p><strong>Decisión posterior.</strong> Se actualizó <code>web.xml</code> a Servlet 6, conservando el mapeo y la bienvenida; se registró el filtro, se añadió <code>beans.xml</code> con descubrimiento <code>annotated</code> y no se creó <code>faces-config.xml</code>, al no resultar necesario en los flujos ensayados. El <code>context.xml</code> histórico queda fuera del WAR.</p>
+<p>Las vistas principales, las dos variantes y nueve plantillas requerían revisar espacios de nombres Facelets y JSTL, expresiones <code>${...}</code> y <code>#{...}</code>, formularios, rutas de recursos, condiciones de sesión, identificadores por fila y conversores de precio y fecha. Se mantuvieron los identificadores <code>modelo.ValidarFechaSalida</code>, <code>modelo.ValidarUsuarioNombre</code> y <code>modelo.ValidarUsuarioPsswd</code>.</p>
+<p>La conversión de fechas requería especial atención: el original mezclaba patrones <code>yyy</code> y <code>YYYY</code> y sumaba un día al modificar. La comprobación posterior mostró diferencias según la zona horaria; se cambió a <code>yyyy-MM-dd</code>, se retiró la suma y se documentó la diferencia. No se han cubierto todas las zonas ni todas las fechas posibles.</p>
+
+<h2>7. Diagnóstico de la base de datos</h2>
+<p>Los scripts originales <code>script/creacion.sql</code> y <code>script/llenado.sql</code> se conservan como referencia histórica. En la ejecución posterior con PostgreSQL 16.15 se confirmó que el llenado está en ISO-8859-1: con el cliente UTF-8 falló por codificación y, leído como LATIN1, encontró un cliente sin usuario correspondiente para su clave foránea [E4]. El bloque de creación de base LATIN1 estaba comentado. La sospecha inicial de teléfonos demasiado largos <strong>no se confirmó</strong>: los dos valores ensayados caben en <code>varchar(10)</code>.</p>
+<p>Los scripts corregidos UTF-8 de <code>script/pruebas/</code> crean cinco tablas y sus claves, cargan cuatro artículos históricos y nueve ficticios, establecen permisos para un rol local y ofrecen una verificación de la carga inicial con rollback. Se conserva la fecha histórica sospechosa <code>1012-03-24</code> sin inventar su corrección. Las cuentas incluidas son ficticias y no deben usarse en producción.</p>
+<p>El código original contenía configuración y credenciales de conexión y construía consultas mediante concatenación. La solución posterior externaliza URL, usuario y contraseña, usa sentencias parametrizadas y cierra los recursos JDBC. La baja permanece lógica. Las contraseñas de las cuentas de la aplicación siguen almacenadas en texto plano: la migración no resolvió ese problema.</p>
+
+<h2>8. Riesgos detectados y tratamiento</h2>
+<table><thead><tr><th>Prioridad</th><th>Riesgo inicial</th><th>Tratamiento y estado</th></tr></thead><tbody>
+<tr><td>Crítica</td><td>Java 1.6, APIs <code>javax</code> y dependencias ligadas a NetBeans.</td><td>Maven con <code>release 17</code>, migración selectiva a Jakarta y revisión del WAR; validación en servidores indicada en el anexo.</td></tr>
+<tr><td>Crítica</td><td>GlassFish 8 no funciona bajo Java 17.</td><td>Separar compilación para 17 de ejecución en servidor 8 con Java 21; comprobar también GlassFish 7 con Java 17.</td></tr>
+<tr><td>Alta</td><td>Credenciales en código y SQL concatenado.</td><td>Configuración externa y consultas parametrizadas; persiste la deuda de contraseñas de aplicación en texto plano.</td></tr>
+<tr><td>Alta</td><td>Estado de sesión creado manualmente y filtro no registrado, sin comprobación del rol.</td><td>Identidad CDI compartida, filtro registrado y autorización en la acción del servidor. La autorización depende del rol cargado en sesión.</td></tr>
+<tr><td>Alta</td><td>Fechas y patrones diferentes; codificación y clave foránea en la carga histórica.</td><td>Registrar diferencias, probar fechas límite y zonas seleccionadas; preparar scripts UTF-8 y datos ficticios coherentes.</td></tr>
+<tr><td>Media</td><td>Salidas generadas confundidas con fuentes; vistas secundarias de estado incierto.</td><td>Excluir generados del repositorio y tratar registro y compra como prototipos, sin asumir que están completos.</td></tr>
+<tr><td>Media</td><td>JSTL, postbacks y estado de edición compartido por sesión.</td><td>Probar navegación y formularios; CDI conserva inicialmente el ámbito. No se acredita pasivación ni todos los escenarios de pestañas.</td></tr>
+</tbody></table>
+
+<h2 style="break-before:page">9. Plan de migración y estimación</h2>
+<p>Plan elaborado desde la línea base [E1]. Los rangos son horas de trabajo efectivo, no duración de calendario ni medición de tiempo real. Algunas pruebas y tareas de documentación se realizan durante la implementación; no se deben sumar dos veces.</p>
+<table><thead><tr><th>Orden</th><th>Actividad y criterio de salida</th><th>Estimación</th></tr></thead><tbody>
+<tr><td>1 · Crítica</td><td>Acordar Java/GlassFish y preparar datos aislados reproducibles; registrar versiones y restricciones.</td><td>4–8 h</td></tr>
+<tr><td>2 · Crítica</td><td>Reconstruir la línea base y documentar flujos, capturas y lo que no pueda reproducirse.</td><td>6–12 h</td></tr>
+<tr><td>3 · Crítica</td><td>Configurar Maven y dependencias; obtener WAR para Java 17 sin bibliotecas Faces antiguas duplicadas.</td><td>4–7 h</td></tr>
+<tr><td>4 · Alta</td><td>Migrar APIs web, cuatro beans a CDI, validadores, descriptores y vistas; conservar nombres EL.</td><td>12–20 h</td></tr>
+<tr><td>5 · Alta</td><td>Adaptar JDBC, configuración y permisos de administración; comprobar baja lógica y diferencias.</td><td>8–14 h</td></tr>
+<tr><td>6 · Alta</td><td>Desplegar y comparar flujos en GlassFish 7/Java 17 y GlassFish 8/Java 21; preparar matriz de regresión.</td><td>8–16 h</td></tr>
+<tr><td>7 · Media</td><td>Agregar filtros y paginación al catálogo, con límites, permisos y sesiones separadas.</td><td>10–16 h</td></tr>
+<tr><td>8 · Media</td><td>Completar pruebas, informe, README, changelog y presentación; preparar revisión docente.</td><td>12–20 h</td></tr>
+<tr><td colspan="2"><strong>Total orientativo, sin bloqueos externos</strong></td><td><strong>64–113 h</strong></td></tr>
+</tbody></table>
+<p>El historial Git muestra que las etapas técnicas se abordaron y que existen pruebas y documentación; esto no demuestra por sí mismo que la rúbrica final se haya cumplido. Faltan la revisión de la rúbrica vigente, la revisión del estudiante y la presentación según indique el docente.</p>
+
+<h2>10. Conclusiones y límites</h2>
+<p>El diagnóstico mostró que la actualización requería más que elevar la versión de Java: era necesario resolver el cambio a Jakarta, el ciclo de vida de la sesión, la configuración JDBC, la autorización y las diferencias de fechas. Los flujos principales fueron comparados contra una línea base reconstruida y se registraron correcciones funcionales; no se puede afirmar equivalencia completa con producción.</p>
+<p>La documentación y los resultados posteriores respaldan la viabilidad de un WAR compilado para Java 17 en las combinaciones probadas de GlassFish 7/Java 17 y GlassFish 8/Java 21. Siguen pendientes o no comprobados: la rúbrica actual, la instalación histórica real, pasivación CDI, todos los navegadores y resoluciones, NetBeans, registro de clientes y compra completos, y el reemplazo íntegro de las antiguas pruebas automatizadas retiradas.</p>
+
+<h2>Anexo A. Resultados registrados después del diagnóstico</h2>
+<table><thead><tr><th>Comprobación</th><th>Resultado documentado y límite</th></tr></thead><tbody>
+<tr><td>Base PostgreSQL 16.15</td><td>Se ejecutaron los scripts corregidos con datos ficticios y se comprobaron claves y permisos. Otra instancia independiente se preparó durante la revisión del README; la base local principal se conservó.</td></tr>
+<tr><td>GlassFish 7.1.1 + Java 17</td><td>Se registraron despliegue y pruebas HTTP/SQL de flujos principales con datos aislados. La guía posterior también comprobó inicio y catálogo en un dominio separado.</td></tr>
+<tr><td>GlassFish 8.0.5 + Java 21</td><td>Se registró el despliegue del mismo WAR para Java 17 y pruebas HTTP/SQL de los casos descritos. Al detener una instancia local posterior apareció una excepción JMX; la parada y reinicio funcionaron, pero el aviso queda por investigar.</td></tr>
+<tr><td>Pruebas Java actuales</td><td>El 16/12/2026 se registraron 34 pruebas unitarias correctas y, en una ejecución con el servidor configurado, tres pruebas de integración de solo lectura correctas: JDBC, inicio/catálogo y rechazo de edición anónima.</td></tr>
+<tr><td>Pruebas anteriores más amplias</td><td>Las verificaciones HTTP/JDBC históricas cubrieron casos de CRUD, permisos, sesiones y fechas, pero sus scripts Python fueron retirados. Las pruebas Java actuales no sustituyen toda esa cobertura.</td></tr>
+</tbody></table>
+<p>Las comprobaciones históricas son resultados registrados en el momento de su ejecución; no se han repetido todas para preparar este PDF. La matriz y evidencias de comparación están en la carpeta de documentación externa al repositorio en el espacio de trabajo donde se ejecutaron [E3, E5].</p>
+
+<h2>Fuentes y evidencias</h2>
+<ol>
+<li><strong>[E1]</strong> Diagnóstico inicial del proyecto, PDF <code>documentación/DIAGNOSTICO-FASE-1.pdf</code>, commit <code>938829e</code>, y fuentes iniciales del commit <code>bfebd09</code>. El PDF inicial se conserva como documento histórico.</li>
+<li><strong>[E2]</strong> Historial Git de la rama de trabajo; <code>README.md</code>, <code>CHANGELOG.md</code>, configuración Maven, fuentes y scripts del repositorio.</li>
+<li><strong>[E3]</strong> <em>Matriz de regresión</em> y salidas de comparación, carpeta <code>documentación/</code> exterior al repositorio. La reproducción comparó fuentes originales reconstruidas, no la instalación real de 2012.</li>
+<li><strong>[E4]</strong> Informe local de preparación de base de datos y scripts <code>script/pruebas/01_esquema.sql</code> a <code>04_verificacion.sql</code>. Los informes externos son evidencia del espacio de trabajo y no se garantizan en un clon.</li>
+<li><strong>[E5]</strong> Informe local <em>Verificación comparativa: GlassFish 7 y 8</em> y salidas de ambos entornos; informes de pruebas unitarias e integración y de filtros y paginación.</li>
+<li><strong>[F1]</strong> Eclipse GlassFish, descargas y requisitos de versión: <a href="https://glassfish.org/download.html">https://glassfish.org/download.html</a>.</li>
+<li><strong>[F2]</strong> Eclipse GlassFish 8, requisitos Java y descargas: <a href="https://glassfish.org/download_gf8.html">https://glassfish.org/download_gf8.html</a>.</li>
+<li><strong>[F3]</strong> Jakarta Faces 4.0: <a href="https://jakarta.ee/specifications/faces/4.0/">https://jakarta.ee/specifications/faces/4.0/</a>.</li>
+<li><strong>[F4]</strong> CDI 4.0, ámbitos y descubrimiento: <a href="https://jakarta.ee/specifications/cdi/4.0/">https://jakarta.ee/specifications/cdi/4.0/</a>.</li>
+<li><strong>[F5]</strong> PostgreSQL 16, codificaciones: <a href="https://www.postgresql.org/docs/16/multibyte.html">https://www.postgresql.org/docs/16/multibyte.html</a>.</li>
+<li><strong>[F6]</strong> Apache Maven Compiler Plugin, <code>--release</code>: <a href="https://maven.apache.org/plugins/maven-compiler-plugin/examples/set-compiler-release.html">https://maven.apache.org/plugins/maven-compiler-plugin/examples/set-compiler-release.html</a>.</li>
+</ol>
+<p class="small">Fuentes oficiales consultadas el 16 de diciembre de 2026. Las especificaciones y versiones disponibles pueden cambiar; la rúbrica vigente debe proporcionarla el docente.</p>
+</body>
+</html>

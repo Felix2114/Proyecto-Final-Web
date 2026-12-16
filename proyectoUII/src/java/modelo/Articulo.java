@@ -1,10 +1,15 @@
 package modelo;
 
-import java.text.SimpleDateFormat;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Date;
-import java.util.Vector;
+import java.util.List;
 
-public class Articulo {
+public class Articulo implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
     private String clave;
     private String nombre;
     private String marca;
@@ -17,8 +22,7 @@ public class Articulo {
     private String descripcion;
     private String imagen;
     private int bajaLogica = 0;
-    
-    AccesoDatos oAD = null;
+
 
     public String getClave() { return this.clave; }
     public void setClave(String clave) { this.clave = clave; }
@@ -44,252 +48,134 @@ public class Articulo {
     public void setImagen(String imagen) { this.imagen = imagen; }
     public int getBajaLogica() { return this.bajaLogica; }
     public void setBajaLogica(int bajaLogica) { this.bajaLogica = bajaLogica; }
-    
-    public Articulo[] buscarTodos()throws Exception{
-        Articulo arrRet[] = null, oArt=null;
-        Vector<Object> rst = null;
-        Vector<Articulo> vJug = null;
-        String sQuery = "";
-        int i=0, nTam = 0;
-    
-        sQuery = "select clave, nombre, marca, fechaSalida, tipo, precio, existencia," +
-                " requisitosHW, requisitosSW, descripcion, imagen, bajalogica" +
-                " from  articulo where bajalogica=0;";
-        
-        if (oAD == null) {
-            oAD = new AccesoDatos();
-            oAD.conectar();
-            rst = oAD.ejecutarConsulta(sQuery);
-            oAD.desconectar();
-            oAD = null;
-        } else {
-            oAD.conectar();
-            rst = oAD.ejecutarConsulta(sQuery);
-            oAD.desconectar();
-            oAD = null;
-        }
-        if (rst != null) {
-            vJug = new Vector<Articulo>();
-            for (i = 0; i < rst.size(); i++) {
-                oArt = new Articulo();
-                Vector<Object> vRowTemp = (Vector)rst.elementAt(i);
-                
-                oArt.setClave(((String)vRowTemp.elementAt(0)));
-                oArt.setNombre(((String)vRowTemp.elementAt(1)));
-                oArt.setMarca(((String)vRowTemp.elementAt(2)));
-                oArt.setFechaSalida(((Date)vRowTemp.elementAt(3)));
-                oArt.setTipo(((String)vRowTemp.elementAt(4)));
-                oArt.setPrecio(((Float)vRowTemp.elementAt(5)).floatValue());
-                oArt.setExistencia(((Long)vRowTemp.elementAt(6)).intValue());
-                oArt.setRequisitosHW(((String)vRowTemp.elementAt(7)));
-                oArt.setRequisitosSW(((String)vRowTemp.elementAt(8)));
-                oArt.setDescripcion(((String)vRowTemp.elementAt(9)));
-                oArt.setImagen(((String)vRowTemp.elementAt(10)));
-                oArt.setBajaLogica(((Integer)vRowTemp.elementAt(11)).intValue());
-                vJug.add(oArt);
-            }
-            nTam = vJug.size();
-            arrRet = new Articulo[nTam];
-            
-            for (i=0; i<nTam; i++){
-                arrRet[i] = vJug.elementAt(i);
-            }
-        }
-	
-        return arrRet;
+
+    static final String COLUMNAS = "clave, nombre, marca, fechaSalida, tipo, precio, existencia, "
+            + "requisitosHW, requisitosSW, descripcion, imagen, bajaLogica";
+
+    void cargar(ResultSet resultado) throws SQLException {
+        clave = resultado.getString("clave");
+        nombre = resultado.getString("nombre");
+        marca = resultado.getString("marca");
+        fechaSalida = resultado.getDate("fechaSalida");
+        tipo = resultado.getString("tipo");
+        precio = resultado.getFloat("precio");
+        existencia = resultado.getInt("existencia");
+        requisitosHW = resultado.getString("requisitosHW");
+        requisitosSW = resultado.getString("requisitosSW");
+        descripcion = resultado.getString("descripcion");
+        imagen = resultado.getString("imagen");
+        bajaLogica = resultado.getInt("bajaLogica");
     }
-    
+
+    public Articulo[] buscarTodos() throws Exception {
+        List<Articulo> articulos = new ArrayList<>();
+        try (Connection conexion = AccesoDatos.conectar();
+             PreparedStatement sentencia = conexion.prepareStatement(
+                     "select " + COLUMNAS + " from articulo where bajaLogica = 0");
+             ResultSet resultado = sentencia.executeQuery()) {
+            while (resultado.next()) {
+                Articulo articulo = new Articulo();
+                articulo.cargar(resultado);
+                articulos.add(articulo);
+            }
+        }
+        return articulos.toArray(new Articulo[0]);
+    }
+
     public boolean buscar() throws Exception {
-        boolean bRet = false;
-        Vector<Object> rst = null;
-        String sQuery = "";
-        
-        if (this.clave == null || this.clave.equals("")) {
+        if (clave == null || clave.isEmpty()) {
             throw new Exception("Articulo.buscar: error de programación, falta indicar clave");
-	}
-	else {
-            sQuery = "select clave, nombre, marca, fechaSalida, tipo, precio, existencia, requisitosHW, requisitosSW, descripcion, imagen, bajalogica" +
-                    " from  articulo" +
-                    " where clave='" + this.clave + "' and bajalogica = 0;";
-            
-            if (oAD == null) {
-                oAD = new AccesoDatos();
-                oAD.conectar();
-                rst = oAD.ejecutarConsulta(sQuery);
-                oAD.desconectar();
-                oAD = null;
-            } else {
-                oAD.conectar();
-                rst = oAD.ejecutarConsulta(sQuery);
-                oAD.desconectar();
-                oAD = null;
+        }
+        try (Connection conexion = AccesoDatos.conectar();
+             PreparedStatement sentencia = conexion.prepareStatement(
+                     "select " + COLUMNAS + " from articulo where clave = ? and bajaLogica = 0")) {
+            sentencia.setString(1, clave);
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                if (!resultado.next()) return false;
+                cargar(resultado);
+                return true;
             }
-            if (rst != null && rst.size() == 1) {
-                Vector<Object> vRowTemp = (Vector)rst.elementAt(0);
-                clave = ((String)vRowTemp.elementAt(0));
-                nombre = ((String)vRowTemp.elementAt(1));
-                marca = ((String)vRowTemp.elementAt(2));
-                fechaSalida = ((Date)vRowTemp.elementAt(3));
-                tipo = ((String)vRowTemp.elementAt(4));
-                precio = ((Float)vRowTemp.elementAt(5)).floatValue();
-                existencia = ((Long)vRowTemp.elementAt(6)).intValue();
-                requisitosHW = ((String)vRowTemp.elementAt(7));
-                requisitosSW = ((String)vRowTemp.elementAt(8));
-                descripcion = ((String)vRowTemp.elementAt(9));
-                imagen = ((String)vRowTemp.elementAt(10));
-                bajaLogica = ((Integer)vRowTemp.elementAt(11)).shortValue();
-                bRet = true;
-            }
-	}
-        return bRet;
+        }
     }
-    
-    public int insertar() throws Exception{
-        int nRet = 0;
-        String sQuery = "";
-        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd");
-        
-        if(this.imagen == null || this.imagen.equals(""))
-            this.imagen = this.clave;
 
-        if (this.clave == null || this.clave.equals("") ||
-                this.nombre == null || this.clave.equals("") ||
-                this.marca == null || this.marca.equals("") ||
-                this.fechaSalida == null || this.fechaSalida.equals("") ||
-                this.tipo == null || this.tipo.equals("") ||
-                this.precio == 0 ||
-                this.requisitosHW == null || this.requisitosHW.equals("") ||
-                this.requisitosSW == null || this.requisitosSW.equals("") ||
-                this.descripcion == null || this.descripcion.equals("") ||
-                this.imagen == null || this.imagen.equals("") ||
-                (this.bajaLogica < 0 || this.bajaLogica > 1)) {
+    public int insertar() throws Exception {
+        if (imagen == null || imagen.isEmpty()) imagen = clave;
+        if (clave == null || clave.isEmpty() || nombre == null || clave.isEmpty()
+                || marca == null || marca.isEmpty() || fechaSalida == null
+                || tipo == null || tipo.isEmpty() || precio == 0
+                || requisitosHW == null || requisitosHW.isEmpty()
+                || requisitosSW == null || requisitosSW.isEmpty()
+                || descripcion == null || descripcion.isEmpty()
+                || imagen == null || imagen.isEmpty() || bajaLogica < 0 || bajaLogica > 1) {
             throw new Exception("Articulo.insertar: error de programación, faltan datos");
-	} else {
-            sQuery = "insert into articulo(clave, nombre, marca, fechasalida, tipo, precio, existencia, requisitosHW, requisitosSW, descripcion, imagen, bajaLogica)"
-                    + " values (" +
-                    "'" + this.clave + "', '" + this.nombre +
-                    "', '" + this.marca + "', '" + fmt.format(this.fechaSalida) +
-                    "', '" + this.tipo + "', " + this.precio +
-                    ", " + this.existencia + ", '" + this.requisitosHW +
-                    "', '" + this.requisitosSW + "', '" + this.descripcion +
-                    "', '" + this.imagen + "', " + 0 + ");";
-
-            /*Si oAD es nulo, tiene que crearlo y conectarlo, de otro modo
-              supone que ya viene conectado*/
-            if (oAD == null){
-                oAD = new AccesoDatos();
-		oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-		oAD.desconectar();
-                oAD = null;
-            } else {
-		oAD = new AccesoDatos();
-		oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-		oAD.desconectar();
-                oAD = null;
-            }
-	}
-        return nRet;
+        }
+        String sql = "insert into articulo (" + COLUMNAS + ") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+        try (Connection conexion = AccesoDatos.conectar();
+             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+            sentencia.setString(1, clave);
+            asignarDatos(sentencia, 2);
+            return sentencia.executeUpdate();
+        }
     }
-    
-    public int modificar() throws Exception{
-        int nRet = 0;
-        String sQuery = "";
-        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd");
 
-        if (this.clave == null || this.clave.equals("") ||
-                this.nombre == null || this.nombre.equals("") ||
-                this.marca == null || this.marca.equals("") ||
-                this.fechaSalida == null ||
-                this.tipo == null || this.tipo.equals("") ||
-                this.precio == 0 ||
-                this.existencia == 0 ||
-                this.requisitosHW == null || this.requisitosHW.equals("") ||
-                this.requisitosSW == null || this.requisitosSW.equals("") ||
-                this.descripcion == null || this.descripcion.equals("") ||
-                this.imagen == null || this.imagen.equals("") ||
-                (this.bajaLogica < 0 && this.bajaLogica > 1)) {
+    public int modificar() throws Exception {
+        if (clave == null || clave.isEmpty() || nombre == null || nombre.isEmpty()
+                || marca == null || marca.isEmpty() || fechaSalida == null
+                || tipo == null || tipo.isEmpty() || precio == 0 || existencia == 0
+                || requisitosHW == null || requisitosHW.isEmpty()
+                || requisitosSW == null || requisitosSW.isEmpty()
+                || descripcion == null || descripcion.isEmpty() || imagen == null || imagen.isEmpty()
+                || (bajaLogica < 0 && bajaLogica > 1)) {
             throw new Exception("Articulo.insertar: error de programación, faltan datos");
-        } else {
-            System.out.println("A: " + this.fechaSalida);
-            java.util.GregorianCalendar gc = new java.util.GregorianCalendar();
-            gc.setTime((java.util.Date)this.fechaSalida);
-            gc.set(java.util.Calendar.DAY_OF_MONTH, gc.get(java.util.Calendar.DAY_OF_MONTH)+1);
-            this.fechaSalida = gc.getTime();
-            System.out.println("D: " + this.fechaSalida);
-            
-            sQuery = "update articulo" +
-                    " set nombre = '" + this.nombre + "', marca = '" + this.marca +
-                    "', fechasalida = '" + fmt.format(this.fechaSalida) + "', tipo = '" + this.tipo +
-                    "', precio = '" + this.precio + "', existencia = '" + this.existencia +
-                    "', requisitosHW = '" + this.requisitosHW + "', requisitosSW = '" + this.requisitosSW +
-                    "', descripcion = '" + this.descripcion + "', imagen = '" + this.imagen +
-                    "', bajaLogica = " + this.bajaLogica + " where clave='"+this.clave + "';";
-            
-            /*Si oAD es nulo, tiene que crearlo y conectarlo, de otro modo
-              supone que ya viene conectado*/
-            if (oAD == null){
-                oAD = new AccesoDatos();
-		oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-		oAD.desconectar();
-                oAD = null;
-            }
-            else{
-                oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-                oAD.desconectar();
-            }
-	}
-        return nRet;
+        }
+        String sql = "update articulo set nombre = ?, marca = ?, fechasalida = ?, tipo = ?, precio = ?, "
+                + "existencia = ?, requisitosHW = ?, requisitosSW = ?, descripcion = ?, imagen = ?, bajaLogica = ? "
+                + "where clave = ?";
+        try (Connection conexion = AccesoDatos.conectar();
+             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+            asignarDatos(sentencia, 1);
+            sentencia.setInt(11, bajaLogica);
+            sentencia.setString(12, clave);
+            return sentencia.executeUpdate();
+        }
     }
-    
-    
-    /**
-     * Elimina un usuario del repositorio
-     * Regresa el número de registros afectados (modificados)
-     **/
-    public int eliminar() throws Exception{
-    int nRet = 0;
-    String sQuery = "";
 
-        if (this.clave == null || this.clave.equals("")) {
+    private void asignarDatos(PreparedStatement sentencia, int inicio) throws SQLException {
+        sentencia.setString(inicio, nombre);
+        sentencia.setString(inicio + 1, marca);
+        sentencia.setDate(inicio + 2, new java.sql.Date(fechaSalida.getTime()));
+        sentencia.setString(inicio + 3, tipo);
+        sentencia.setFloat(inicio + 4, precio);
+        sentencia.setInt(inicio + 5, existencia);
+        sentencia.setString(inicio + 6, requisitosHW);
+        sentencia.setString(inicio + 7, requisitosSW);
+        sentencia.setString(inicio + 8, descripcion);
+        sentencia.setString(inicio + 9, imagen);
+    }
+
+    /** Marca el artículo como dado de baja sin borrar su registro. */
+    public int eliminar() throws Exception {
+        if (clave == null || clave.isEmpty()) {
             throw new Exception("Articulo.eliminar: error de programación, faltan datos");
-	}
-	else {
-            sQuery = "update articulo " +
-                    "set bajaLogica = 1 where clave='"+this.clave + "';";
-
-            /*Si oAD es nulo, tiene que crearlo y conectarlo, de otro modo
-              supone que ya viene conectado*/
-            if (oAD == null){
-                oAD = new AccesoDatos();
-		oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-		oAD.desconectar();
-                oAD = null;
-            }
-            else {
-                oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-                oAD.desconectar();
-                oAD = null;
-            }
-	}
-        return nRet;
+        }
+        try (Connection conexion = AccesoDatos.conectar();
+             PreparedStatement sentencia = conexion.prepareStatement(
+                     "update articulo set bajaLogica = 1 where clave = ?")) {
+            sentencia.setString(1, clave);
+            return sentencia.executeUpdate();
+        }
     }
-    
+
     public boolean isDisponible() {
         return (this.fechaSalida.before(new java.util.GregorianCalendar().getTime()) && this.existencia > 0);
     }
     public boolean isPublicado() {
         return this.fechaSalida.before(new java.util.GregorianCalendar().getTime());
     }
-    
+
     private String msg = "Apartar";
     private String idChck;
-    
+
     public String getMsg() {
         if(isDisponible())
             msg = "Agregar al carrito";

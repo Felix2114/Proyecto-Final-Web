@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='UTF-8' ?> 
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:ui="http://java.sun.com/jsf/facelets"
-      xmlns:h="http://java.sun.com/jsf/html">
+      xmlns:ui="jakarta.faces.facelets"
+      xmlns:h="jakarta.faces.html">
     <ui:composition template="/WEB-INF/facelets/templates/plantilla.xhtml">
         <ui:define name="cuerpo">
             <div id="left">
-                <p><span class=" span_cont"><img src="images/img51.jpg" class="img_l" />Cat&aacute;logo</span><br /></p>
+                <p><span class=" span_cont"><img src="#{facesContext.externalContext.requestContextPath}/images/img51.jpg" class="img_l" />Cat&aacute;logo</span><br /></p>
                 <p>S&oacute;lo los clientes registrados pueden comprar.</p>
                 <p>&nbsp;</p>
                 <p>&nbsp;</p>
@@ -15,7 +15,7 @@
                 <form action="compraRealizada.html" method="get">
                     <table width="650" border="1">
                         <tr>
-                            <td colspan="6" width="650px" class="imgImagen" align="center" id="img0"><img src="imagenes/office2010.jpg"/></td>
+                            <td colspan="6" width="650px" class="imgImagen" align="center" id="img0"><img src="#{facesContext.externalContext.requestContextPath}/imagenes/SW00001.jpg"/></td>
                         </tr>
                         <tr>
                             <td colspan="3" width="325px" align="center" class="txtClave" id="txtClave0">SW00001</td>

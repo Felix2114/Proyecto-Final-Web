@@ -1,37 +1,30 @@
 package modelo.filtro;
+
+import jakarta.inject.Inject;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-
-import javax.servlet.*;
-import javax.servlet.http.*;
-
 import modelo.jbs.Identificado;
 
+/** Protege las peticiones directas a la vista de administración. */
 public class FiltroAcceso implements Filter {
-	FilterConfig config = null;
-	ServletContext servletContext = null;
+    @Inject
+    private Identificado identificado;
 
-	public void init(FilterConfig filterConfig) throws ServletException{
-		config = filterConfig;
-		servletContext = config.getServletContext();
-	}
-	
-	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-	throws IOException, ServletException{
-		HttpServletRequest httpRequest = (HttpServletRequest)request;
-		HttpServletResponse httpResponse = (HttpServletResponse)response;
-		HttpSession session = httpRequest.getSession();
-		Identificado oFirm;
-		/*obtener objeto de sesión*/
-		oFirm = (Identificado)session.getAttribute("oIdentificado");
-		if (oFirm == null){
-			httpResponse.sendRedirect("../index.xhtml");
-		}else{
-			chain.doFilter(request, response);
-		}
-	}
-
-	public void destroy() {
-	}
-
-
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest httpRequest = (HttpServletRequest) request;
+        HttpServletResponse httpResponse = (HttpServletResponse) response;
+        if (httpRequest.getSession(false) == null || identificado == null || !identificado.isAdministrador()) {
+            httpResponse.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        chain.doFilter(request, response);
+    }
 }

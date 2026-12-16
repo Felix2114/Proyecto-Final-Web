@@ -1,0 +1,86 @@
+classDiagram
+    direction LR
+    class LoginJB {
+        <<CDI RequestScoped>>
+        -String cve
+        -String pwd
+        +login() String
+        +logout() String
+    }
+    class Identificado {
+        <<CDI SessionScoped>>
+        -Usuario oUsu
+        +setUsuario(Usuario)
+        +isIdentificado() boolean
+        +isCliente() boolean
+        +isAdministrador() boolean
+    }
+    class EdicionArticulo {
+        <<CDI SessionScoped>>
+        -String sOpe
+        -String claveArticulo
+        -Articulo oArticulo
+        +almacena() String
+        +getArticulo() Articulo
+        +setOpe(String)
+        +setClaveArticulo(String)
+    }
+    class CatalogoBean {
+        <<CDI ViewScoped>>
+        -String nombre
+        -String marca
+        -String categoria
+        -int pagina
+        +getLista() List~Articulo~
+        +filtrar()
+        +limpiar()
+        +anterior()
+        +siguiente()
+    }
+    class ConsultaArticulos {
+        <<CDI RequestScoped>>
+        +getLista() Articulo[]
+    }
+    class CatalogoArticulos {
+        +buscar(nombre, marca, categoria, pagina, tamanio) Pagina
+    }
+    class Pagina {
+        +getArticulos() List~Articulo~
+        +getTotal() long
+        +getNumero() int
+        +getTotalPaginas() long
+    }
+    class FiltroAcceso {
+        <<Servlet Filter>>
+        +doFilter(request, response, chain)
+    }
+    class ValidarFechaSalida {
+        <<FacesValidator>>
+        +validate(context, component, value)
+    }
+    class ValidarUsuarioNombre {
+        <<FacesValidator>>
+        +validate(context, component, value)
+    }
+    class ValidarUsuarioPsswd {
+        <<FacesValidator>>
+        +validate(context, component, value)
+    }
+    class Articulo
+    class Usuario
+    class AccesoDatos {
+        +conectar() Connection
+    }
+    LoginJB --> Identificado : inyecta
+    Identificado --> Usuario : usuario de sesión
+    EdicionArticulo --> Identificado
+    EdicionArticulo --> Articulo : edita
+    FiltroAcceso --> Identificado : comprueba rol
+    CatalogoBean ..> CatalogoArticulos : consulta
+    CatalogoBean --> Pagina : resultado de vista
+    CatalogoArticulos ..> Pagina : devuelve
+    CatalogoArticulos ..> Articulo : crea resultados
+    ConsultaArticulos ..> Articulo : consulta variante
+    CatalogoArticulos ..> AccesoDatos : conecta
+    Articulo ..> AccesoDatos : conecta
+    Usuario ..> AccesoDatos : conecta

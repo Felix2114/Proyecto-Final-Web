@@ -1,0 +1,77 @@
+classDiagram
+    direction LR
+    class Articulo {
+        -String clave
+        -String nombre
+        -String marca
+        -Date fechaSalida
+        -String tipo
+        -float precio
+        -int existencia
+        -String requisitosHW
+        -String requisitosSW
+        -String descripcion
+        -String imagen
+        -int bajaLogica
+        +buscarTodos() Articulo[]
+        +buscar() boolean
+        +insertar() int
+        +modificar() int
+        +eliminar() int
+        +isDisponible() boolean
+        +isPublicado() boolean
+    }
+    class Usuario {
+        #String clave
+        #String psswd
+        +buscarCvePwd() boolean
+        +insertar() int
+    }
+    class Cliente {
+        -String nombreUsuario
+        -String apellidoP
+        -String apellidoM
+        -String telefonoF
+        -String telefonoC
+        -String correoE
+        +buscarCvePwd() boolean
+        +insertar() int
+    }
+    class Venta {
+        -Date fecha
+        -boolean apartado
+        -String claveVenta
+        +ArrayList~Articulo~ articulos
+        +Cliente cliente
+    }
+    class Direccion {
+        -String calle
+        -String numExt
+        -String numInt
+        -String colonia
+        -String ciudad
+        -String estado
+        -String codigopostal
+    }
+    class CatalogoArticulos {
+        +buscar(nombre, marca, categoria, pagina, tamanio) Pagina
+    }
+    class Pagina {
+        -List~Articulo~ articulos
+        -long total
+        -int numero
+        -long totalPaginas
+    }
+    class AccesoDatos {
+        +conectar() Connection
+    }
+    Cliente --|> Usuario
+    Venta --> Articulo : lista de artículos
+    Venta --> Cliente : cliente
+    CatalogoArticulos ..> Pagina : devuelve
+    Pagina --> Articulo : resultados
+    CatalogoArticulos ..> AccesoDatos : conecta
+    Articulo ..> AccesoDatos : conecta
+    Usuario ..> AccesoDatos : conecta
+    Cliente ..> AccesoDatos : conecta
+    note for Direccion "Clase de datos sin asociación declarada con Venta en el código actual."

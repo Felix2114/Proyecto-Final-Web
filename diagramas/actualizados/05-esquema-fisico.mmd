@@ -1,0 +1,50 @@
+erDiagram
+    USUARIO ||--o| CLIENTE : "perfil para"
+    CLIENTE ||--o{ VENTA : "claveventa referencia clave"
+    ARTICULO ||--o| VENTA : "articuloclave referencia clave"
+    VENTA ||--o| DIRECCION : "ventaarticuloclave referencia articuloclave"
+
+    ARTICULO {
+        varchar clave PK "7, NOT NULL"
+        varchar nombre "50, NOT NULL"
+        varchar marca "50, NOT NULL"
+        date fechasalida "NOT NULL"
+        varchar tipo "10, NOT NULL"
+        float4 precio "NOT NULL"
+        int4 existencia "NOT NULL"
+        text requisitoshw "NOT NULL"
+        text requisitossw "NOT NULL"
+        text descripcion "NOT NULL"
+        varchar imagen "20, NOT NULL"
+        int2 bajalogica "NOT NULL"
+    }
+    USUARIO {
+        varchar clave PK "20, NOT NULL"
+        varchar psswd "12, NOT NULL"
+        int2 tipo "NOT NULL"
+    }
+    CLIENTE {
+        varchar clave PK,FK "20, NOT NULL"
+        varchar nombreusuario "20, NOT NULL"
+        varchar apellidop "20, NOT NULL"
+        varchar apellidom "20, NOT NULL"
+        varchar telefonof "10, NOT NULL"
+        varchar telefonoc "10, NULL"
+        varchar correoe "60, NOT NULL"
+    }
+    VENTA {
+        varchar articuloclave PK,FK "7, NOT NULL"
+        date fecha "NOT NULL"
+        int2 apartado "NOT NULL"
+        varchar claveventa FK "10, NOT NULL; referencia cliente.clave de 20"
+    }
+    DIRECCION {
+        varchar ventaarticuloclave PK,FK "7, NOT NULL"
+        varchar calle "80, NOT NULL"
+        varchar numext "4, NOT NULL"
+        varchar numint "5, NOT NULL"
+        varchar colonia "80, NOT NULL"
+        varchar ciudad "80, NOT NULL"
+        varchar estado "30, NOT NULL"
+        varchar codigopostal "5, NOT NULL"
+    }
