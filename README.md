@@ -11,12 +11,15 @@ Proyecto web heredado de catálogo de software, migrado a Java 17 y Jakarta EE c
 - `script/pruebas/`: scripts UTF-8 para una base aislada PostgreSQL 16.
 - `imagenes/`: imágenes de los diagramas originales.
 - `VP/`: proyecto original de Visual Paradigm y revisiones históricas.
+- `diagramas/`: inventario, propuestas actuales de clases, secuencias y esquema físico, y verificación aislada del esquema.
 
 ## Datos y configuración históricos
 
 Los scripts históricos y los datos de prueba incluyen usuarios y contraseñas de ejemplo. Deben usarse únicamente en un entorno local y aislado; **no son credenciales aptas para producción**. La contraseña de la conexión JDBC se proporciona fuera del código. No se deben añadir credenciales reales ni archivos de configuración privados al repositorio.
 
 Las carpetas generadas `proyectoUII/build/`, `proyectoUII/dist/` y `compilacion-maven/target/` no se versionan. La copia recibida de `build/` contiene bibliotecas antiguas y `dist/` contiene un WAR histórico; un clon no incluye esos artefactos.
+
+El [inventario de diagramas](diagramas/README.md) compara el material de 2012 con la aplicación actual y enlaza las propuestas en PNG, SVG y Mermaid. El proyecto Visual Paradigm histórico se conserva sin editar; las propuestas nuevas no están incorporadas al `.vpp` y requieren revisión. El inventario también explica cómo verificar el esquema físico y abrir el proyecto Maven desde NetBeans o Visual Studio Code.
 
 Para compilar con JDK 17 y ejecutar las pruebas Java, entra en `compilacion-maven/` y ejecuta `mvn clean verify`. El WAR se genera en `compilacion-maven/target/proyectoUII.war`. La compilación y el despliegue inicial no demuestran que todos los flujos funcionen.
 
