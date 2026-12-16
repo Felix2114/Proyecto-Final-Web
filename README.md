@@ -1,12 +1,12 @@
 # Proyecto Final Web
 
-Proyecto web heredado de catálogo de software, migrado a Java 17 y Jakarta EE con PostgreSQL. La versión actual se ha compilado y desplegado en GlassFish 7.1.1 con datos de prueba aislados.
+Proyecto web heredado de catálogo de software, migrado a Java 17 y Jakarta EE con PostgreSQL. El WAR compilado para Java 17 se ha probado con GlassFish 7.1.1 y Java 17, y con GlassFish 8.0.5 y Java 21, con datos aislados.
 
 ## Contenido
 
 - `proyectoUII/`: código Java, vistas, recursos y configuración original de NetBeans y Ant.
 - `compilacion-maven/`: configuración Maven del WAR y pruebas Java, con fuentes y vistas en `proyectoUII/`.
-- `documentación/`: PDF del diagnóstico, matriz de regresión y resultados de las pruebas comparativas.
+- `documentación/`: PDF del diagnóstico del proyecto.
 - `script/`: scripts históricos de creación y llenado de la base de datos.
 - `script/pruebas/`: scripts UTF-8 para una base aislada PostgreSQL 16.
 - `imagenes/`: imágenes de los diagramas originales.
@@ -95,7 +95,38 @@ La prueba del servidor completo crea un dominio temporal sin contraseña de admi
 
 La prueba automatiza bienvenida, login válido e inválido, catálogo público, navegación y recursos con el contexto `/proyecto`, alta, modificación y baja lógica por el administrador, dos sesiones simultáneas y logout. También comprueba que visitante y cliente reciben HTTP 403 en las rutas directas y al enviar formularios reales de alta, edición y baja de otra sesión, que no pueden alterar datos mediante botones falsificados del catálogo y que una sesión invalidada no puede reutilizar un formulario. Además comprueba JDBC con acentos, comillas y apóstrofos, intentos de inyección, alta de cliente y rollback, cierre de conexiones y fecha de fin de año. Al final detiene PostgreSQL temporal y verifica el mensaje del login ante un fallo de conexión. También comprueba identificadores de las filas y fechas de fin de año. Es una comprobación HTTP separada: **no se ejecuta automáticamente con `mvn verify`**. El alta de clientes se comprueba directamente en JDBC, no mediante su pantalla; la prueba no acredita todos los flujos ni la pasivación real de CDI.
 
-La [matriz de regresión](documentación/MATRIZ-REGRESION.md) compara estos flujos con una copia reconstruida de las fuentes originales e incluye los comandos, resultados y límites de esa comparación. Las fechas se verificaron en UTC y Ciudad de México; se documentan las diferencias encontradas. Las capturas visuales se guardaron por separado y no forman parte del repositorio.
+La matriz de regresión compara estos flujos con una copia reconstruida de las fuentes originales e incluye los comandos, resultados y límites de esa comparación. En este espacio de trabajo se encuentra en `../documentación/MATRIZ-REGRESION.md`, fuera del repositorio, junto con las capturas; esos archivos no están incluidos en un clon. Las fechas se verificaron en UTC y Ciudad de México, con las diferencias allí documentadas.
+
+### Comparación de GlassFish 7 y 8
+
+Se compiló una sola vez con JDK 17 y `--release 17`; se desplegó el mismo WAR, identificado por SHA-256, en ambos entornos completos. Cada ejecución utilizó un dominio GlassFish y una base PostgreSQL 16 desechables con los mismos datos ficticios.
+
+| Prueba | GlassFish 7.1.1 + Java 17 | GlassFish 8.0.5 + Java 21 |
+| --- | --- | --- |
+| Compilación del WAR | Aprobada; 16 pruebas Java | Mismo WAR compilado para Java 17 |
+| Despliegue e inicio | Aprobados | Aprobados |
+| Catálogo público | Aprobado | Aprobado |
+| Login y logout | Aprobados | Aprobados |
+| Alta y modificación como administrador | Aprobadas | Aprobadas |
+| Baja lógica | Aprobada; fila conservada | Aprobada; fila conservada |
+| Permisos y dos sesiones | Aprobados en los casos automatizados | Aprobados en los casos automatizados |
+
+GlassFish 8 implementa Jakarta EE 11 y [requiere JDK 21 o posterior](https://glassfish.org/download_gf8.html): el requisito de compilar con Java 17 se cumple mediante `--release 17`, pero el proceso del servidor 8 se ejecuta con Java 21. No se encontraron incompatibilidades en los flujos probados. El registro de clientes y la compra siguen siendo prototipos; no se verificó NetBeans ni se hizo una revisión visual específica de GlassFish 8. En este espacio de trabajo, el informe y las salidas están en `../documentación/VERIFICACION-GLASSFISH-8.md` y `../documentación/evidencias-glassfish8/`, fuera del repositorio.
+
+Para repetir ambas pruebas con **el mismo WAR**, desde la raíz del repositorio y con PostgreSQL 16 y Python 3 disponibles, ajusta las rutas locales y ejecuta en orden:
+
+```bash
+export JAVA_HOME=/ruta/al/jdk-17
+export PATH="$JAVA_HOME/bin:$PATH"
+mvn -f compilacion-maven/pom.xml clean verify
+python3 compilacion-maven/src/test/python/verificar_war.py
+JAVA_HOME=/ruta/al/jdk-17 GLASSFISH_HOME=/ruta/a/glassfish7 \
+  TZ=America/Mexico_City python3 compilacion-maven/src/test/python/verificar_cdi_aislado.py
+JAVA_HOME=/ruta/al/jdk-21 GLASSFISH_HOME=/ruta/a/glassfish8 \
+  TZ=America/Mexico_City python3 compilacion-maven/src/test/python/verificar_cdi_aislado.py
+```
+
+Cada `GLASSFISH_HOME` debe contener `bin/asadmin`. La prueba imprime el SHA-256 del WAR preparado para cada despliegue: comprueba que coincide. Descarga las distribuciones desde [Eclipse GlassFish](https://glassfish.org/download.html); usa una instalación separada para cada versión. Las pruebas HTTP no forman parte de `mvn verify` y se ejecutan secuencialmente para evitar conflictos de puertos.
 
 ## Acceso a la administración de productos
 
@@ -107,6 +138,6 @@ Esto corrige una debilidad heredada: el filtro no estaba registrado y solo verif
 
 Las vistas y plantillas utilizan los espacios de nombres de Jakarta Faces 4 y Jakarta Tags. `web.xml` mantiene `/faces/*`, la bienvenida `faces/index.xhtml` y el tiempo de sesión de 30 minutos. Para conservar las fechas al mostrarlas y guardarlas, los convertidores usan la zona horaria del servidor, el patrón `yyyy-MM-dd` y ya no se suma un día al modificar un artículo. Se ha probado el 31 de diciembre en UTC y `America/Mexico_City`; deben verificarse otras zonas y fechas antes de producción.
 
-`WEB-INF/beans.xml` declara explícitamente el descubrimiento CDI `annotated`. No se necesita `faces-config.xml` para los flujos comprobados. El `META-INF/context.xml` histórico se conserva como referencia de Tomcat, pero Maven no lo incluye en el WAR para GlassFish; el contexto de despliegue se configura en el servidor. La aplicación se probó con GlassFish completo y GlassFish Embedded Web 7.1.1, ambos con Java 17 y PostgreSQL 16 temporales. No se ha probado con GlassFish 8 ni desde NetBeans.
+`WEB-INF/beans.xml` declara explícitamente el descubrimiento CDI `annotated`. No se necesita `faces-config.xml` para los flujos comprobados. El `META-INF/context.xml` histórico se conserva como referencia de Tomcat, pero Maven no lo incluye en el WAR para GlassFish; el contexto de despliegue se configura en el servidor. La aplicación se probó con GlassFish completo y GlassFish Embedded Web 7.1.1 con Java 17, y GlassFish completo 8.0.5 con Java 21, usando PostgreSQL 16 temporal. No se ha probado desde NetBeans.
 
 El registro de clientes y la variante de catálogo con compra son prototipos heredados: sus destinos y JavaScript no están completos y no se han habilitado como funcionalidades terminadas. Algunas imágenes referenciadas por selectores CSS históricos que no se usan en las vistas revisadas tampoco están disponibles. Se revisaron visualmente inicio, catálogo y login en Chrome de escritorio; queda pendiente la revisión del usuario, otras resoluciones y las pantallas secundarias.

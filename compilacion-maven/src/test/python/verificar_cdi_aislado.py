@@ -2,6 +2,7 @@
 """Ejercita CDI con PostgreSQL 16 y GlassFish temporales, aislados en loopback."""
 
 import getpass
+import hashlib
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 import os
@@ -171,17 +172,25 @@ def main():
         raise RuntimeError('Ejecute Python sin -O para conservar las comprobaciones')
     asadmin = Path(GLASSFISH_HOME) / 'bin/asadmin' if GLASSFISH_HOME else None
     if not WAR.is_file() or not JAVA.is_file() or (not asadmin and not JAR.is_file()):
-        raise RuntimeError('Se requiere el WAR compilado, JDK 17 y GlassFish 7.1.1; consulte el README')
+        raise RuntimeError('Se requiere el WAR compilado, un JDK y GlassFish; consulte el README')
     if asadmin and not asadmin.is_file():
-        raise RuntimeError('GLASSFISH_HOME debe apuntar al directorio glassfish7 con bin/asadmin')
+        raise RuntimeError('GLASSFISH_HOME debe apuntar al directorio que contiene bin/asadmin')
     env = {key: value for key, value in os.environ.items() if not key.startswith('PG')}
     env['JAVA_HOME'] = str(JAVA.parent.parent)
     env['PATH'] = str(JAVA.parent) + os.pathsep + env.get('PATH', '')
-    if asadmin and 'Eclipse GlassFish 7.1.1' not in run([asadmin, 'version', '--local'], env):
-        raise RuntimeError('La prueba requiere GlassFish completo 7.1.1')
+    version_servidor = run([asadmin, 'version', '--local'], env) if asadmin else 'Eclipse GlassFish 7.1.1 Embedded'
+    if 'Eclipse GlassFish 7.1.1' in version_servidor:
+        version_requerida = '17'
+    elif asadmin and 'Eclipse GlassFish 8.0.5' in version_servidor:
+        version_requerida = '21'
+    else:
+        raise RuntimeError('Se requiere GlassFish completo 7.1.1 o 8.0.5, o Embedded 7.1.1')
     java_version = subprocess.run([str(JAVA), '-version'], text=True, capture_output=True, env=env, timeout=15)
-    if java_version.returncode or not re.search(r'version "17(?:\.|\")', java_version.stderr + java_version.stdout):
-        raise RuntimeError('La prueba requiere JAVA_HOME apuntando a un JDK 17')
+    if java_version.returncode or not re.search(r'version "' + version_requerida + r'(?:\.|\")',
+                                               java_version.stderr + java_version.stdout):
+        raise RuntimeError(f'La combinación seleccionada requiere JAVA_HOME apuntando a un JDK {version_requerida}')
+    print(next(linea.strip() for linea in version_servidor.splitlines() if 'Eclipse GlassFish' in linea))
+    print((java_version.stderr + java_version.stdout).splitlines()[0])
     bindir = Path(run(['pg_config', '--bindir'], env).strip())
     if not re.search(r'\b16\.', run([bindir / 'initdb', '--version'], env)):
         raise RuntimeError('Se requiere PostgreSQL 16')
@@ -241,6 +250,8 @@ def main():
                     raise RuntimeError('No coincide la configuración esperada de GlassFish 7.1.1')
                 (root/'domain.xml').write_text(domain.replace(old, new), encoding='utf-8')
             shutil.copyfile(WAR, root/'app.war')
+            with (root/'app.war').open('rb') as archivo:
+                print('WAR preparado para despliegue, SHA-256:', hashlib.sha256(archivo.read()).hexdigest())
             env.update(TIENDASW_DB_URL=f'jdbc:postgresql://127.0.0.1:{pg_port}/tiendasw_pruebas',
                        TIENDASW_DB_USER='tiendasw_pruebas_app', TIENDASW_DB_PASSWORD='SoloPrueba123',
                        TIENDASW_PRUEBA_DESECHABLE='1')
