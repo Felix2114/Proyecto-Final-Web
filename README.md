@@ -1,6 +1,6 @@
 # Proyecto Final Web
 
-Proyecto web heredado de catálogo de software, desarrollado con JavaServer Faces y PostgreSQL. Esta versión constituye el punto de partida para su diagnóstico y posterior migración a Java 17 y Jakarta EE.
+Proyecto web heredado de catálogo de software, migrado a Java 17 y Jakarta EE con PostgreSQL. La versión actual se ha compilado y desplegado en GlassFish 7.1.1 con datos de prueba aislados.
 
 ## Contenido
 
@@ -59,7 +59,7 @@ psql -X -v ON_ERROR_STOP=1 -d tiendasw_pruebas -f script/pruebas/04_verificacion
 
 `createuser` pide una contraseña de base de datos local. El administrador debe poder crear el rol, crear la base y conceder permisos. La instancia debe permitir las conexiones según su configuración de autenticación. Detente si falla un paso; los scripts no reinician una base existente ni deben repetirse sobre datos ya cargados. En esa base, las cuentas **ficticias** de la aplicación son `adminprueba` y `cliente01`, ambas con contraseña `Prueba123`; son distintas del rol de PostgreSQL y no son aptas para producción.
 
-### Prueba de sesiones en instancias temporales
+### Verificación y revisión visual en instancias temporales
 
 Requiere Python 3, PostgreSQL 16 con `pg_config`, `initdb`, `pg_ctl` y `psql`, JDK 17 y el WAR compilado. Ejecuta como usuario normal, no como `root`. Para descargar GlassFish Embedded Web 7.1.1 a la caché Maven y ejecutar la prueba desde la raíz de `Proyecto Editado`:
 
@@ -72,7 +72,26 @@ mvn -f compilacion-maven/pom.xml org.apache.maven.plugins:maven-dependency-plugi
 python3 compilacion-maven/src/test/python/verificar_cdi_aislado.py
 ```
 
-Si el JAR de GlassFish está en otro lugar, proporciona su ruta mediante `GLASSFISH_EMBEDDED_JAR`. La prueba levanta un clúster PostgreSQL desechable y GlassFish en puertos locales, crea y carga una base de prueba, y elimina los datos temporales al terminar. PostgreSQL usa `trust` únicamente en esa instancia temporal, escuchando solo en `127.0.0.1`. No usa ni modifica la instancia PostgreSQL persistente.
+Para inspeccionar el WAR y ejecutar la prueba con la distribución completa de GlassFish 7.1.1, en vez de la versión Embedded, usa:
+
+```bash
+export JAVA_HOME=/ruta/al/jdk-17
+export PATH="$JAVA_HOME/bin:$PATH"
+export GLASSFISH_HOME=/ruta/a/glassfish7
+mvn -f compilacion-maven/pom.xml clean verify
+python3 compilacion-maven/src/test/python/verificar_war.py
+python3 compilacion-maven/src/test/python/verificar_cdi_aislado.py
+```
+
+`GLASSFISH_HOME` debe contener `bin/asadmin`. En la máquina donde se realizó la verificación se preparó la distribución completa en `$HOME/.local/opt/glassfish-7.1.1`. Para **revisar las pantallas en un navegador**, agrega `OSCAR_PAUSA_VISUAL=1` al último comando desde una terminal interactiva:
+
+```bash
+OSCAR_PAUSA_VISUAL=1 python3 compilacion-maven/src/test/python/verificar_cdi_aislado.py
+```
+
+Después de las comprobaciones, el programa muestra una dirección `http://127.0.0.1:<puerto>/proyecto/` y se queda esperando. Las cuentas ficticias son `adminprueba` / `Prueba123` y `cliente01` / `Prueba123`. Presiona Enter en esa terminal para terminar la prueba, detener los servidores y eliminar la base temporal. La ejecución realiza altas y bajas de prueba antes de la pausa. La URL deja de funcionar al terminar.
+
+La prueba del servidor completo crea un dominio temporal sin contraseña de administración, con sus servicios restringidos a loopback; no modifica el dominio predeterminado de GlassFish. Para guardar una copia del registro anterior a la caída de base de datos provocada por la prueba, define `OSCAR_LOG_FILE=/ruta/local/al/archivo.log`; los registros pueden contener detalles del entorno y no deben subirse al repositorio. Sin `GLASSFISH_HOME` se usa la versión Embedded. Si el JAR de Embedded está en otro lugar, proporciona su ruta mediante `GLASSFISH_EMBEDDED_JAR`. La prueba levanta un clúster PostgreSQL desechable y GlassFish en puertos locales, crea y carga una base de prueba, y elimina los datos temporales al terminar. PostgreSQL usa `trust` únicamente en esa instancia temporal, escuchando solo en `127.0.0.1`. No usa ni modifica la instancia PostgreSQL persistente.
 
 La prueba automatiza bienvenida, login válido e inválido, catálogo público, navegación y recursos con el contexto `/proyecto`, alta, modificación y baja lógica por el administrador, dos sesiones simultáneas y logout. También comprueba que visitante y cliente reciben HTTP 403 en las rutas directas y al enviar formularios reales de alta, edición y baja de otra sesión, que no pueden alterar datos mediante botones falsificados del catálogo y que una sesión invalidada no puede reutilizar un formulario. Además comprueba JDBC con acentos, comillas y apóstrofos, intentos de inyección, alta de cliente y rollback, cierre de conexiones y fecha de fin de año. Al final detiene PostgreSQL temporal y verifica el mensaje del login ante un fallo de conexión. También comprueba identificadores de las filas y fechas de fin de año. Es una comprobación HTTP separada: **no se ejecuta automáticamente con `mvn verify`**. El alta de clientes se comprueba directamente en JDBC, no mediante su pantalla; la prueba no acredita todos los flujos ni la pasivación real de CDI.
 
@@ -86,6 +105,6 @@ Esto corrige una debilidad heredada: el filtro no estaba registrado y solo verif
 
 Las vistas y plantillas utilizan los espacios de nombres de Jakarta Faces 4 y Jakarta Tags. `web.xml` mantiene `/faces/*`, la bienvenida `faces/index.xhtml` y el tiempo de sesión de 30 minutos. Para conservar las fechas al mostrarlas y guardarlas, los convertidores usan la zona horaria del servidor, el patrón `yyyy-MM-dd` y ya no se suma un día al modificar un artículo. Se ha probado el 31 de diciembre en UTC y `America/Mexico_City`; deben verificarse otras zonas y fechas antes de producción.
 
-`WEB-INF/beans.xml` declara explícitamente el descubrimiento CDI `annotated`. No se necesita `faces-config.xml` para los flujos comprobados. El `META-INF/context.xml` histórico se conserva como referencia de Tomcat, pero Maven no lo incluye en el WAR para GlassFish; el contexto de despliegue se configura en el servidor. La etapa actual se probó con GlassFish Embedded 7.1.1 y Java 17, no con GlassFish 8 ni desde NetBeans.
+`WEB-INF/beans.xml` declara explícitamente el descubrimiento CDI `annotated`. No se necesita `faces-config.xml` para los flujos comprobados. El `META-INF/context.xml` histórico se conserva como referencia de Tomcat, pero Maven no lo incluye en el WAR para GlassFish; el contexto de despliegue se configura en el servidor. La aplicación se probó con GlassFish completo y GlassFish Embedded Web 7.1.1, ambos con Java 17 y PostgreSQL 16 temporales. No se ha probado con GlassFish 8 ni desde NetBeans.
 
-El registro de clientes y la variante de catálogo con compra son prototipos heredados: sus destinos y JavaScript no están completos y no se han habilitado como funcionalidades terminadas. Algunas imágenes referenciadas por selectores CSS históricos que no se usan en las vistas revisadas tampoco están disponibles. La comprobación HTTP no sustituye una revisión visual en navegador ni verifica toda la funcionalidad.
+El registro de clientes y la variante de catálogo con compra son prototipos heredados: sus destinos y JavaScript no están completos y no se han habilitado como funcionalidades terminadas. Algunas imágenes referenciadas por selectores CSS históricos que no se usan en las vistas revisadas tampoco están disponibles. Se revisaron visualmente inicio, catálogo y login en Chrome de escritorio; queda pendiente la revisión del usuario, otras resoluciones y las pantallas secundarias.

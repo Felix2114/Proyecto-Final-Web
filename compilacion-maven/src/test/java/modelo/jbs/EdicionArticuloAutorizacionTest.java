@@ -64,6 +64,16 @@ class EdicionArticuloAutorizacionTest {
     }
 
     @Test
+    void altaNoBuscaUnArticuloSinClave() throws Exception {
+        Identificado admin = new Identificado();
+        admin.setUsuario(new Usuario());
+        Articulo articulo = mock(Articulo.class);
+        EdicionArticulo bean = edicion(admin, "insertar", articulo);
+        assertSame(articulo, bean.getArticulo());
+        verify(articulo, never()).buscar();
+    }
+
+    @Test
     void operacionDesconocidaNoModificaDatos() throws Exception {
         Identificado admin = new Identificado();
         admin.setUsuario(new Usuario());

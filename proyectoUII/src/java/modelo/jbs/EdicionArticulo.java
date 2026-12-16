@@ -62,7 +62,8 @@ public class EdicionArticulo implements Serializable {
         this.oArticulo = oArticulo;
     }
     public Articulo getArticulo() {
-        if(oArticulo.getClave() == null || oArticulo.getClave().equals("")) {
+        if (claveArticulo != null && !claveArticulo.isEmpty()
+                && (oArticulo.getClave() == null || oArticulo.getClave().isEmpty())) {
             try {
                 oArticulo.setClave(claveArticulo);
                 oArticulo.buscar();

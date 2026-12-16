@@ -11,11 +11,11 @@
                     <c:when test="${!oIdentificado.identificado}">
                         <h:outputText value="Usuario: " rendered="${!oIdentificado.identificado}"/>
                         <h:inputText class="fondo2" id="txtCve" value="#{oLogin.cve}" required="true" rendered="${!oIdentificado.identificado}">
-                            <f:validateLength minimum="3" maximum="20" rendered="${!oIdentificado.identificado}"/>
+                            <f:validateLength minimum="3" maximum="20"/>
                         </h:inputText>
                         <h:outputText value="Contrase&ntilde;a: " rendered="${!oIdentificado.identificado}"/>
                         <h:inputSecret class="fondo2" id="txtPwd" value="#{oLogin.pwd}" rendered="${!oIdentificado.identificado}">
-                            <f:validateLength minimum="6" maximum="12" rendered="${!oIdentificado.identificado}"/>
+                            <f:validateLength minimum="6" maximum="12"/>
                         </h:inputSecret>
                         <br/>
                         <h:commandButton class="submit2" value="Login" action="#{oLogin.login}" rendered="${!oIdentificado.identificado}"/>
