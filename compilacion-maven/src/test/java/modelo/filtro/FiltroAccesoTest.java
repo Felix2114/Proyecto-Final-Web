@@ -8,7 +8,6 @@ import java.lang.reflect.Field;
 import modelo.jbs.Identificado;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import static org.mockito.Mockito.*;
 
 class FiltroAccesoTest {
@@ -31,26 +30,26 @@ class FiltroAccesoTest {
     }
 
     @Test
-    void sinSesionRedirigeSinCrearUnaNueva() throws Exception {
+    void sinSesionRechazaSinCrearUnaNueva() throws Exception {
         filtro.doFilter(request, response, chain);
         verify(request).getSession(false);
-        verify(response).sendRedirect("../index.xhtml");
+        verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
         verifyNoInteractions(chain, identificado);
     }
 
     @Test
-    void sesionSinUsuarioRedirige() throws Exception {
+    void clienteOSesionSinUsuarioEsRechazado() throws Exception {
         when(request.getSession(false)).thenReturn(mock(HttpSession.class));
-        when(identificado.isIdentificado()).thenReturn(false);
+        when(identificado.isAdministrador()).thenReturn(false);
         filtro.doFilter(request, response, chain);
-        verify(response).sendRedirect("../index.xhtml");
+        verify(response).sendError(HttpServletResponse.SC_FORBIDDEN);
         verifyNoInteractions(chain);
     }
 
     @Test
-    void usuarioIdentificadoContinuaEnLaCadena() throws Exception {
+    void administradorContinuaEnLaCadena() throws Exception {
         when(request.getSession(false)).thenReturn(mock(HttpSession.class));
-        when(identificado.isIdentificado()).thenReturn(true);
+        when(identificado.isAdministrador()).thenReturn(true);
         filtro.doFilter(request, response, chain);
         verify(chain).doFilter(request, response);
         verifyNoInteractions(response);

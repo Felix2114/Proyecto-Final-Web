@@ -238,11 +238,27 @@ def main():
                 for resource in set(pictures):
                     assert '/faces/imagenes/' not in resource, f'Ruta de imagen incorrecta: {resource}'
                     visitante.opener.open(urljoin(base, resource), timeout=10).close()
+                # La URL directa se protege aun cuando no exista una sesión previa.
+                sin_sesion = Browser(base)
+                for path in ('/faces/articuloEdicion.xhtml', 'articuloEdicion.xhtml'):
+                    status, _ = sin_sesion.request(path, allow_error=True)
+                    assert status == 403, f'Visitante accedió directamente a {path}: HTTP {status}'
+                    status, _ = sin_sesion.request(path, {'operacion': 'eliminar'}, allow_error=True)
+                    assert status == 403, f'Visitante envió un formulario a {path}: HTTP {status}'
+                for path in ('/faces/%61rticuloEdicion.xhtml', '/faces/articuloEdicion.xhtml;prueba=1'):
+                    status, _ = sin_sesion.request(path, allow_error=True)
+                    assert status in (403, 404), f'Una variante de URL evadió el control: {path}, HTTP {status}'
                 administrador, cliente = Browser(base), Browser(base)
                 status, page = administrador.login('adminprueba', 'Prueba123')
                 assert status == 200 and 'adminprueba' in page, f'Falló login de administrador: HTTP {status}'
                 status, page = cliente.login('cliente01', 'Prueba123')
                 assert status == 200 and 'cliente01' in page, f'Falló login de cliente: HTTP {status}'
+                for browser in (visitante, cliente):
+                    for path in ('/faces/articuloEdicion.xhtml', 'articuloEdicion.xhtml'):
+                        status, _ = browser.request(path, allow_error=True)
+                        assert status == 403, f'Usuario sin permisos accedió a {path}: HTTP {status}'
+                        status, _ = browser.request(path, {'operacion': 'modificar'}, allow_error=True)
+                        assert status == 403, f'Usuario sin permisos envió datos a {path}: HTTP {status}'
                 _, page = cliente.request('/faces/consultarCatalogo.xhtml')
                 ids = Forms(page).ids
                 checks = [item for item in ids if item.endswith(':checkbox')]
@@ -273,6 +289,25 @@ def main():
                 assert len(forms) == 1, 'No se encontró el formulario del catálogo'
                 form = forms[0]
                 fields = {x['name']: x.get('value', '') for x in form['inputs'] if x.get('name') and x.get('type') == 'hidden'}
+                # Enviar nombres de botones administrativos con el ViewState propio
+                # del visitante o cliente no debe ejecutar ninguna de las operaciones.
+                botones_admin = {action: next(x for x in form['inputs']
+                                  if x.get('type') == 'submit' and x.get('value') == action)
+                                 for action in ('Agregar', 'Modificar', 'Eliminar')}
+                consulta_estado = "SELECT md5(string_agg(row_to_json(articulo)::text, ',' ORDER BY clave)) FROM articulo"
+                estado_antes = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c', consulta_estado], env).strip()
+                for browser in (visitante, cliente):
+                    for action, button in botones_admin.items():
+                        status, catalogo = browser.request('/faces/consultarCatalogo.xhtml')
+                        assert status == 200 and 'SW00001' in catalogo, 'El catálogo dejó de ser público'
+                        formulario = next(f for f in Forms(catalogo).forms if f['attrs'].get('id') == 'articulos')
+                        falsificados = {x['name']: x.get('value', '') for x in formulario['inputs']
+                                        if x.get('name') and x.get('type') == 'hidden'}
+                        falsificados[button['name']] = action
+                        status, _ = browser.request(formulario['attrs']['action'], falsificados, allow_error=True)
+                        assert status in (200, 403), f'Error inesperado en formulario falsificado: HTTP {status}'
+                estado_despues = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c', consulta_estado], env).strip()
+                assert estado_antes == estado_despues, 'Un formulario falsificado modificó artículos'
                 buttons = [x for x in form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Agregar']
                 assert len(buttons) == 1, 'No se encontró la acción de agregar'
                 fields[buttons[0]['name']] = buttons[0]['value']
@@ -298,6 +333,30 @@ def main():
                                 if any(x.get('name', '').endswith(':txtClave') for x in form['inputs']))
                 new_key = next(x for x in add_form['inputs'] if x.get('name', '').endswith(':txtClave'))
                 assert new_key.get('value', '') == '', 'El formulario de alta conserva el artículo anterior'
+                # El administrador sí puede completar el alta mediante el formulario real.
+                alta = {x['name']: x.get('value', '') for x in add_form['inputs']
+                        if x.get('name') and 'disabled' not in x and x.get('type') in ('hidden', 'text')}
+                alta.update({x['attrs']['name']: x['value'] for x in add_form['textareas']
+                             if x['attrs'].get('name') and 'disabled' not in x['attrs']})
+                valores = {'txtClave': 'SW00998', 'txtNombre': 'Producto seguro', 'txtMarca': 'Marca',
+                           'txtCategoria': 'Software', 'txtPrecio': '99', 'txtExistencia': '3',
+                           'txtFecha': '2020-12-31', 'txtRequisitosHW': 'Memoria',
+                           'txtRequisitosSW': 'Sistema', 'txtDescripcion': 'Prueba aislada'}
+                for sufijo, valor in valores.items():
+                    alta[next(key for key in alta if key.endswith(':' + sufijo))] = valor
+                enviar = next(x for x in add_form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Agregar')
+                alta[enviar['name']] = enviar['value']
+                # Incluso un formulario y ViewState reales del administrador se rechazan
+                # al enviarlos en las sesiones del visitante y del cliente.
+                for browser in (visitante, cliente):
+                    status, _ = browser.request(add_form['attrs']['action'], alta, allow_error=True)
+                    assert status == 403, f'Formulario administrativo aceptado por otra sesión: HTTP {status}'
+                assert run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                            "SELECT count(*) FROM articulo WHERE clave='SW00998'"], env).strip() == '0'
+                status, page = administrador.request(add_form['attrs']['action'], alta)
+                assert status == 200 and 'Producto seguro' in page, 'El administrador no pudo registrar el producto'
+                assert run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                            "SELECT count(*) FROM articulo WHERE clave='SW00998' AND bajalogica=0"], env).strip() == '1'
                 status, page = administrador.seleccionar('Office 2010')
                 assert status == 200 and 'SW00001' in page, 'No se volvió a cargar el artículo seleccionado'
                 edit_form = next(form for form in Forms(page).forms
@@ -324,6 +383,12 @@ def main():
                 fields[next(key for key in fields if key.endswith(':txtNombre'))] = 'Office 2010 Prueba'
                 submit = next(x for x in edit_form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Modificar')
                 fields[submit['name']] = submit['value']
+                for browser in (visitante, cliente):
+                    status, _ = browser.request(edit_form['attrs']['action'], fields, allow_error=True)
+                    assert status == 403, f'Formulario de modificación aceptado por otra sesión: HTTP {status}'
+                nombre_anterior = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                                       "SELECT nombre FROM articulo WHERE clave='SW00001'"], env).strip()
+                assert nombre_anterior == 'Office 2010', 'Una sesión sin permiso modificó el producto'
                 status, page = administrador.request(edit_form['attrs']['action'], fields)
                 assert status == 200 and 'id="articulos"' in page and 'Office 2010 Prueba' in page, 'No se completó la modificación del artículo'
                 dato = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
@@ -336,6 +401,11 @@ def main():
                 fields = {x['name']: x.get('value', '') for x in delete_form['inputs'] if x.get('name') and x.get('type') == 'hidden'}
                 submit = next(x for x in delete_form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Eliminar')
                 fields[submit['name']] = 'Eliminar'
+                for browser in (visitante, cliente):
+                    status, _ = browser.request(delete_form['attrs']['action'], fields, allow_error=True)
+                    assert status == 403, f'Formulario de baja aceptado por otra sesión: HTTP {status}'
+                assert run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                            "SELECT bajalogica FROM articulo WHERE clave='SW00001'"], env).strip() == '0'
                 status, page = administrador.request(delete_form['attrs']['action'], fields)
                 assert status == 200 and 'id="articulos"' in page and 'Office 2010 Prueba' not in page, 'No volvió al catálogo tras la baja'
                 baja = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
@@ -347,6 +417,20 @@ def main():
                 assert status == 200, f'Falló logout: HTTP {status}'
                 _, page = administrador.request('/faces/index.xhtml')
                 assert 'adminprueba' not in page and 'Logout' not in page, 'La sesión no se cerró'
+                status, _ = administrador.request('/faces/articuloEdicion.xhtml', allow_error=True)
+                assert status == 403, 'El administrador conservó acceso tras cerrar sesión'
+                status, _ = administrador.request(delete_form['attrs']['action'], fields, allow_error=True)
+                assert status == 403, 'Un formulario anterior siguió autorizado después de cerrar sesión'
+                replay_post = Request(urljoin(base, delete_form['attrs']['action']), data=urlencode(fields).encode(),
+                                      headers={'Cookie': f'JSESSIONID={admin_session}'})
+                try:
+                    build_opener().open(replay_post, timeout=10).close()
+                    raise AssertionError('Se aceptó un formulario con la cookie de sesión invalidada')
+                except HTTPError as error:
+                    assert error.code == 403, f'Cookie invalidada: HTTP {error.code}'
+                baja_final = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                                  "SELECT bajalogica FROM articulo WHERE clave = 'SW00001'"], env).strip()
+                assert baja_final == '1', 'El formulario antiguo alteró los datos tras el logout'
                 _, page = cliente.request('/faces/index.xhtml')
                 assert 'cliente01' in page and 'Logout' in page, 'Cerrar una sesión afectó a la otra'
                 replay = Request(urljoin(base, 'faces/index.xhtml'), headers={'Cookie': f'JSESSIONID={admin_session}'})
@@ -363,7 +447,7 @@ def main():
                 status, page = visitante.login('adminprueba', 'Prueba123')
                 assert status == 200 and 'No fue posible iniciar sesión' in page, 'No se informó el fallo de conexión'
                 assert 'SoloPrueba123' not in page, 'La respuesta expuso la contraseña JDBC'
-                print('OK: vistas, recursos, validaciones, edición, baja lógica, sesiones y caída de PostgreSQL temporales.')
+                print('OK: acceso por rol, formularios, catálogo, alta, edición, baja, logout y caída de PostgreSQL temporales.')
         finally:
             if server is not None:
                 server.terminate()

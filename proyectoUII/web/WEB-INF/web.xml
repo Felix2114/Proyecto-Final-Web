@@ -8,6 +8,18 @@
         <param-name>jakarta.faces.DATETIMECONVERTER_DEFAULT_TIMEZONE_IS_SYSTEM_TIMEZONE</param-name>
         <param-value>true</param-value>
     </context-param>
+    <filter>
+        <filter-name>FiltroAcceso</filter-name>
+        <filter-class>modelo.filtro.FiltroAcceso</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>FiltroAcceso</filter-name>
+        <url-pattern>/faces/articuloEdicion.xhtml</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>FiltroAcceso</filter-name>
+        <url-pattern>/articuloEdicion.xhtml</url-pattern>
+    </filter-mapping>
     <servlet>
         <servlet-name>Faces Servlet</servlet-name>
         <servlet-class>jakarta.faces.webapp.FacesServlet</servlet-class>
