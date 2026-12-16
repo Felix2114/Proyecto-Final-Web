@@ -303,6 +303,7 @@ Las tres pruebas Java adicionales son de solo lectura: comprueban JDBC, inicio, 
 - `script/pruebas/`: esquema y datos ficticios corregidos; `script/` conserva scripts históricos.
 - `VP/`, `imagenes/` y `diagramas/actualizados/`: material histórico y propuestas de diagramas.
 - `documentación/`: [informe actualizado de diagnóstico y plan](documentación/INFORME-DIAGNOSTICO-Y-PLAN.pdf), su fuente HTML y el PDF inicial conservado como referencia. Los informes de trabajo situados en `../documentación/` están fuera del repositorio y no acompañan necesariamente a un clon.
+- `documentación/presentacion/`: [presentación editable](documentación/presentacion/PRESENTACION-MIGRACION.pptx), [versión PDF](documentación/presentacion/PRESENTACION-MIGRACION.pdf) y [guía de exposición y demostración](documentación/presentacion/GUIA-EXPOSICION.md).
 
 El proyecto se basa en el material académico de 2012 proporcionado para la actividad; no se atribuye una autoría individual que no conste en ese material. Las herramientas y bibliotecas pertenecen a sus respectivos proyectos y conservan sus propias licencias:
 

@@ -54,3 +54,8 @@ Este documento resume los cambios incorporados en la rama actual a partir del pr
 - Las contraseñas de las cuentas de aplicación siguen almacenadas en texto plano; las cuentas incluidas son ficticias y la configuración documentada es local, no de producción. El rol de un usuario se conserva en la sesión y no se vuelve a consultar en cada petición.
 - El registro de clientes y la compra son prototipos heredados. No se han acreditado como funcionalidades terminadas; tampoco se ha verificado la ejecución desde NetBeans, la pasivación CDI real, todas las zonas horarias o todas las pantallas y resoluciones.
 - Al detener GlassFish 8.0.5 se registró `NotBoundException: 127.0.0.1` en el conector JMX. La parada y el reinicio probados concluyeron, pero el mensaje sigue pendiente de investigación (`4651dc8`).
+
+### Presentación y demostración
+
+- Se preparó una presentación editable de 12 diapositivas y una copia PDF sobre diagnóstico, migración, CDI, PostgreSQL, seguridad, filtros, pruebas y limitaciones. Incluye capturas de las evidencias registradas, sin afirmar que los prototipos de registro y compra estén terminados.
+- Se añadió una guía de exposición y una demostración con datos ficticios y consulta SQL de solo lectura. La demostración propuesta crea y da de baja lógicamente un artículo; no se ejecutó ese recorrido durante la preparación de la presentación.
