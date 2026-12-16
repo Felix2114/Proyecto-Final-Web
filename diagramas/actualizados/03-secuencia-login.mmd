@@ -1,0 +1,48 @@
+sequenceDiagram
+    autonumber
+    actor Persona as Visitante
+    participant Vista as login.xhtml
+    participant Faces as Jakarta Faces
+    participant Login as LoginJB (petición)
+    participant Cliente as Cliente
+    participant Usuario as Usuario
+    participant AD as AccesoDatos
+    participant DB as PostgreSQL
+    participant Sesion as Identificado CDI (sesión)
+    Persona->>Vista: Introduce clave y contraseña
+    Vista->>Faces: Envía formulario
+    Note over Vista,Faces: login.xhtml usa validateLength y validadores propios.<br/>El formulario alternativo de plantilla no está incluido actualmente.
+    alt Datos inválidos
+        Faces-->>Persona: Muestra mensajes de validación
+    else Datos válidos
+        Faces->>Login: login()
+        Login->>Cliente: buscarCvePwd()
+        Cliente->>AD: conectar()
+        AD->>DB: Abrir conexión JDBC
+        AD-->>Cliente: Connection
+        Cliente->>DB: SELECT parametrizado cliente + usuario, tipo 1
+        DB-->>Cliente: Coincide o no
+        Cliente-->>Login: Resultado
+        alt Es cliente
+            Login->>Sesion: setUsuario(cliente)
+            Login-->>Faces: Resultado index
+            Faces-->>Persona: Inicio con sesión
+        else No es cliente
+            Login->>Usuario: buscarCvePwd()
+            Usuario->>AD: conectar()
+            AD->>DB: Abrir conexión JDBC
+            AD-->>Usuario: Connection
+            Usuario->>DB: SELECT parametrizado usuario, tipo 0
+            DB-->>Usuario: Coincide o no
+            Usuario-->>Login: Resultado
+            alt Es administrador
+                Login->>Sesion: setUsuario(usuario)
+                Login-->>Faces: Resultado index
+                Faces-->>Persona: Inicio con sesión
+            else Credenciales inválidas
+                Login-->>Faces: Mensaje y resultado null
+                Faces-->>Persona: Error de autenticación
+            end
+        end
+        Note over Login,Faces: Una excepción durante la consulta muestra un error genérico.
+    end

@@ -1,0 +1,41 @@
+sequenceDiagram
+    autonumber
+    actor Admin as Administrador
+    participant Catalogo as consultarCatalogo.xhtml
+    participant Vista as articuloEdicion.xhtml
+    participant Faces as Jakarta Faces
+    participant Edicion as EdicionArticulo CDI
+    participant Sesion as Identificado CDI
+    participant Articulo as Articulo
+    participant AD as AccesoDatos
+    participant DB as PostgreSQL
+    Admin->>Catalogo: Selecciona Agregar
+    Catalogo->>Edicion: setOpe("insertar")
+    Catalogo-->>Vista: Navegación interna de Faces
+    Note over Vista,Edicion: En una petición directa a la vista actúa FiltroAcceso.<br/>La navegación interna se protege también en almacena().
+    Admin->>Vista: Envía datos del artículo
+    Vista->>Faces: Convierte fecha y valida campos requeridos
+    Note over Vista,Faces: El formulario de alta usa convertDateTime.<br/>ValidarFechaSalida se aplica en modificación, no en alta.
+    alt Datos inválidos
+        Faces-->>Admin: Muestra mensajes y no invoca almacena()
+    else Datos válidos
+        Faces->>Edicion: almacena()
+        Edicion->>Sesion: isAdministrador()
+        alt Sin autorización
+            Edicion-->>Faces: HTTP 403 y respuesta completa
+        else Administrador autorizado
+            Edicion->>Articulo: insertar()
+            Articulo->>AD: conectar()
+            AD->>DB: Abrir conexión JDBC
+            AD-->>Articulo: Connection
+            Articulo->>DB: INSERT parametrizado con bajaLogica = 0
+            DB-->>Articulo: Filas afectadas
+            Articulo-->>Edicion: Resultado
+            alt Una o más filas afectadas
+                Edicion-->>Faces: Resultado consultarCatalogo
+                Faces-->>Admin: Catálogo actualizado
+            else Ninguna fila o error
+                Edicion-->>Faces: Resultado failure o error
+            end
+        end
+    end
