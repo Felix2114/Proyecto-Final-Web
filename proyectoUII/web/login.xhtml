@@ -21,12 +21,12 @@
                             <c:when test="${!oIdentificado.identificado}">
                                 <h:outputText value="Usuario: " rendered="${!oIdentificado.identificado}"/>
                                 <h:inputText class="fondo2" id="txtCve" value="#{oLogin.cve}" rendered="${!oIdentificado.identificado}" required="true">
-                                    <f:validateLength minimum="3" maximum="20" rendered="${!oIdentificado.identificado}"/>
+                                    <f:validateLength minimum="3" maximum="20"/>
                                     <f:validator validatorId="modelo.ValidarUsuarioNombre"/>
                                 </h:inputText>
                                 <h:outputText value="Contrase&ntilde;a: " rendered="${!oIdentificado.identificado}"/>
                                 <h:inputSecret class="fondo2" id="txtPwd" value="#{oLogin.pwd}" rendered="${!oIdentificado.identificado}" required="true">
-                                    <f:validateLength minimum="6" maximum="12" rendered="${!oIdentificado.identificado}"/>
+                                    <f:validateLength minimum="6" maximum="12"/>
                                     <f:validator validatorId="modelo.ValidarUsuarioPsswd"/>
                                 </h:inputSecret>
                                 <br/>

@@ -16,7 +16,13 @@ public final class AccesoDatos {
                 || password == null || password.isBlank()) {
             throw new IllegalStateException("Configure TIENDASW_DB_URL, TIENDASW_DB_USER y TIENDASW_DB_PASSWORD");
         }
-        // JDBC 4 carga el controlador incluido en el WAR mediante ServiceLoader.
+        // GlassFish puede iniciar DriverManager antes de descubrir bibliotecas del WAR.
+        // Inicializar la clase registra el controlador sin usar Class.newInstance().
+        try {
+            Class.forName("org.postgresql.Driver", true, AccesoDatos.class.getClassLoader());
+        } catch (ClassNotFoundException error) {
+            throw new SQLException("No se encontró el controlador PostgreSQL en la aplicación", error);
+        }
         return DriverManager.getConnection(url, usuario, password);
     }
 }

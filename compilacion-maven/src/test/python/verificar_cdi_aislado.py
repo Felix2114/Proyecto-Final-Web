@@ -7,6 +7,7 @@ from http.cookiejar import CookieJar
 import os
 from pathlib import Path
 import re
+import random
 import shlex
 import shutil
 import socket
@@ -24,6 +25,7 @@ WAR = ROOT / 'compilacion-maven/target/proyectoUII.war'
 JAR = Path(os.environ.get('GLASSFISH_EMBEDDED_JAR', str(
     Path.home() / '.m2/repository/org/glassfish/main/extras/glassfish-embedded-web/7.1.1/glassfish-embedded-web-7.1.1.jar')))
 JAVA = Path(os.environ.get('JAVA_HOME', '/usr/lib/jvm/java-17-openjdk-amd64')) / 'bin/java'
+GLASSFISH_HOME = os.environ.get('GLASSFISH_HOME')
 
 
 def run(args, env, stdin=None):
@@ -38,6 +40,29 @@ def unused_port():
     with socket.socket() as connection:
         connection.bind(('127.0.0.1', 0))
         return connection.getsockname()[1]
+
+
+def puerto_base_libre(excluidos):
+    # Los puertos usados por create-domain --portbase, reservados simultáneamente
+    # durante la comprobación. El dominio se vincula solo a loopback.
+    offsets = (9, 37, 38, 39, 48, 66, 76, 80, 81, 86)
+    for _ in range(100):
+        base = random.randint(30000, 58000)
+        if any(base + offset in excluidos for offset in offsets):
+            continue
+        sockets = []
+        try:
+            for offset in offsets:
+                sock = socket.socket()
+                sockets.append(sock)
+                sock.bind(('127.0.0.1', base + offset))
+            return base
+        except OSError:
+            pass
+        finally:
+            for sock in sockets:
+                sock.close()
+    raise RuntimeError('No se encontró un conjunto libre de puertos para GlassFish')
 
 
 class Forms(HTMLParser):
@@ -144,9 +169,16 @@ class Browser:
 def main():
     if not __debug__:
         raise RuntimeError('Ejecute Python sin -O para conservar las comprobaciones')
-    if not WAR.is_file() or not JAR.is_file() or not JAVA.is_file():
-        raise RuntimeError('Se requiere el WAR compilado, JDK 17 y GlassFish Embedded Web 7.1.1; consulte el README')
+    asadmin = Path(GLASSFISH_HOME) / 'bin/asadmin' if GLASSFISH_HOME else None
+    if not WAR.is_file() or not JAVA.is_file() or (not asadmin and not JAR.is_file()):
+        raise RuntimeError('Se requiere el WAR compilado, JDK 17 y GlassFish 7.1.1; consulte el README')
+    if asadmin and not asadmin.is_file():
+        raise RuntimeError('GLASSFISH_HOME debe apuntar al directorio glassfish7 con bin/asadmin')
     env = {key: value for key, value in os.environ.items() if not key.startswith('PG')}
+    env['JAVA_HOME'] = str(JAVA.parent.parent)
+    env['PATH'] = str(JAVA.parent) + os.pathsep + env.get('PATH', '')
+    if asadmin and 'Eclipse GlassFish 7.1.1' not in run([asadmin, 'version', '--local'], env):
+        raise RuntimeError('La prueba requiere GlassFish completo 7.1.1')
     java_version = subprocess.run([str(JAVA), '-version'], text=True, capture_output=True, env=env, timeout=15)
     if java_version.returncode or not re.search(r'version "17(?:\.|\")', java_version.stderr + java_version.stdout):
         raise RuntimeError('La prueba requiere JAVA_HOME apuntando a un JDK 17')
@@ -167,6 +199,9 @@ def main():
         options = f"-k {shlex.quote(str(sock))} -p {pg_port} -c listen_addresses=127.0.0.1 -c unix_socket_permissions=0700"
         run([bindir/'pg_ctl', '-D', data, '-l', root/'postgres.log', '-o', options, '-w', 'start'], env)
         server = None
+        dominio_activo = False
+        dominio_intentado = False
+        domains = root / 'domains'
         postgres_activo = True
         try:
             psql = [bindir/'psql', '-X', '-h', sock, '-p', pg_port, '-U', admin, '-v', 'ON_ERROR_STOP=1']
@@ -176,13 +211,35 @@ def main():
                 run([*psql, '-d', 'tiendasw_pruebas', '-f', ROOT/'script/pruebas'/filename], env)
             run([*psql, '-d', 'tiendasw_pruebas', '-c',
                  "UPDATE articulo SET fechasalida = DATE '2020-12-31' WHERE clave = 'SW00001'"], env)
-            with ZipFile(JAR) as archive:
-                domain = archive.read('org/glassfish/embed/domain.xml').decode('utf-8')
-            old = '<network-listener port="0" protocol="http-listener" transport="tcp" name="http-listener" thread-pool="http-thread-pool" enabled="false" />'
-            new = f'<network-listener address="127.0.0.1" port="{http_port}" protocol="http-listener" transport="tcp" name="http-listener" thread-pool="http-thread-pool" enabled="true" />'
-            if domain.count(old) != 1:
-                raise RuntimeError('No coincide la configuración esperada de GlassFish 7.1.1')
-            (root/'domain.xml').write_text(domain.replace(old, new), encoding='utf-8')
+            if asadmin:
+                portbase = puerto_base_libre({pg_port})
+                http_port, admin_port = portbase + 80, portbase + 48
+                domains.mkdir(mode=0o700)
+                run([asadmin, 'create-domain', '--nopassword=true', '--domaindir', domains,
+                     '--portbase', str(portbase), 'pruebas'], env)
+                domain_path = domains/'pruebas/config/domain.xml'
+                domain = domain_path.read_text(encoding='utf-8').replace('address="0.0.0.0"', 'address="127.0.0.1"')
+                domain = re.sub(r'(<network-listener\s+)(?![^>]*\baddress=)',
+                                r'\1address="127.0.0.1" ', domain)
+                # create-domain no incluye jms-service en server-config; GlassFish lo
+                # generaría en el arranque y el broker escucharía en toda la red.
+                marca_config = '<config name="server-config">'
+                if domain.count(marca_config) != 1:
+                    raise RuntimeError('No se encontró server-config en el dominio temporal')
+                jms_local = ('<jms-service type="EMBEDDED" default-jms-host="default_JMS_host">'
+                             '<jms-host name="default_JMS_host" host="127.0.0.1" port="${JMS_PROVIDER_PORT}"/>'
+                             '<property name="imq.hostname" value="127.0.0.1"/>'
+                             '</jms-service>')
+                domain = domain.replace(marca_config, marca_config + jms_local, 1)
+                domain_path.write_text(domain, encoding='utf-8')
+            else:
+                with ZipFile(JAR) as archive:
+                    domain = archive.read('org/glassfish/embed/domain.xml').decode('utf-8')
+                old = '<network-listener port="0" protocol="http-listener" transport="tcp" name="http-listener" thread-pool="http-thread-pool" enabled="false" />'
+                new = f'<network-listener address="127.0.0.1" port="{http_port}" protocol="http-listener" transport="tcp" name="http-listener" thread-pool="http-thread-pool" enabled="true" />'
+                if domain.count(old) != 1:
+                    raise RuntimeError('No coincide la configuración esperada de GlassFish 7.1.1')
+                (root/'domain.xml').write_text(domain.replace(old, new), encoding='utf-8')
             shutil.copyfile(WAR, root/'app.war')
             env.update(TIENDASW_DB_URL=f'jdbc:postgresql://127.0.0.1:{pg_port}/tiendasw_pruebas',
                        TIENDASW_DB_USER='tiendasw_pruebas_app', TIENDASW_DB_PASSWORD='SoloPrueba123',
@@ -202,14 +259,22 @@ def main():
                 "SELECT count(*) FROM pg_stat_activity WHERE usename = 'tiendasw_pruebas_app'"], env).strip()
             assert conexiones == '0', f'Quedaron conexiones JDBC abiertas: {conexiones}'
             with (root/'glassfish.log').open('w') as log:
-                server = subprocess.Popen([str(JAVA), '-jar', str(JAR), f'--httpPort={http_port}',
-                                           f'--domainConfigFile={root}/domain.xml',
-                                           f'deploy --contextroot=/proyecto {root}/app.war'],
-                                          cwd=root, env=env, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
+                if asadmin:
+                    # Dominio sin contraseña solo para esta prueba temporal, con listeners en loopback.
+                    dominio_intentado = True
+                    run([asadmin, 'start-domain', '--domaindir', domains, 'pruebas'], env)
+                    dominio_activo = True
+                    run([asadmin, '--host', '127.0.0.1', '--port', str(admin_port),
+                         'deploy', '--contextroot', '/proyecto', root/'app.war'], env)
+                else:
+                    server = subprocess.Popen([str(JAVA), '-jar', str(JAR), f'--httpPort={http_port}',
+                                               f'--domainConfigFile={root}/domain.xml',
+                                               f'deploy --contextroot=/proyecto {root}/app.war'],
+                                              cwd=root, env=env, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
                 base = f'http://127.0.0.1:{http_port}/proyecto/'
                 visitante = Browser(base)
                 for _ in range(60):
-                    if server.poll() is not None:
+                    if server is not None and server.poll() is not None:
                         raise RuntimeError('GlassFish terminó durante el arranque')
                     try:
                         _, page = visitante.request('/faces/login.xhtml')
@@ -219,6 +284,11 @@ def main():
                 else:
                     raise RuntimeError('GlassFish no estuvo disponible en 60 segundos')
                 assert 'txtCve' in page, 'No se renderizó el login'
+                # La primera consulta después del despliegue debe cargar el controlador
+                # y devolver datos, sin necesitar otra petición para inicializarlo.
+                status, primer_catalogo = visitante.request('/faces/consultarCatalogo.xhtml')
+                assert status == 200 and 'SW00001' in primer_catalogo and 'SW00012' in primer_catalogo, \
+                    'No cargó el catálogo en la primera petición'
                 status, page = visitante.request('')
                 assert status == 200 and 'SOFT W' in page, 'No se resolvió la página de bienvenida'
                 _, page = visitante.request('/faces/index.xhtml')
@@ -281,6 +351,8 @@ def main():
                 assert status == 200 and 'Usuario o contraseña incorrectos' in page, 'No se informó el login incorrecto'
                 status, page = visitante.login('ab', 'Prueba123')
                 assert status == 200 and 'mensajes' in page, 'No se mostró la validación del usuario'
+                status, page = visitante.login('adminprueba', 'abc')
+                assert status == 200 and 'mensajes' in page, 'No se mostró la validación de contraseña'
                 _, page = visitante.request('/faces/index.xhtml')
                 assert 'adminprueba' not in page and 'Logout' not in page, 'Un login incorrecto inició sesión'
                 _, page = administrador.request('/faces/consultarCatalogo.xhtml')
@@ -441,6 +513,32 @@ def main():
                 assert status == 200, f'Falló logout del cliente: HTTP {status}'
                 _, page = cliente.request('/faces/index.xhtml')
                 assert 'cliente01' not in page and 'Logout' not in page, 'La sesión del cliente no se cerró'
+                # Se revisa el registro antes del fallo de conexión provocado a propósito.
+                ruta_log = domains/'pruebas/logs/server.log' if asadmin else root/'glassfish.log'
+                contenido_log = ruta_log.read_text(encoding='utf-8', errors='replace')
+                copia_log = os.environ.get('OSCAR_LOG_FILE')
+                if copia_log:
+                    Path(copia_log).write_text(contenido_log, encoding='utf-8')
+                graves = [linea for linea in contenido_log.splitlines()
+                          if re.search(r'(?i)\bSEVERE\b', linea)]
+                advertencias = [linea for linea in contenido_log.splitlines()
+                                if re.search(r'(?i)\bWARNING\b', linea)]
+                print(f'Registro GlassFish antes de la caída deliberada: {len(graves)} líneas SEVERE, '
+                      f'{len(advertencias)} WARNING.')
+                # Embedded Web registra este error de instrumentación para su
+                # listener HTTPS deshabilitado; no corresponde a la aplicación.
+                conocido_embedded = 'Error adding HttpProbes. NetworkListener https-listeners GrizzlyProxy is NULL'
+                inesperados = [linea for linea in graves if asadmin or conocido_embedded not in linea]
+                if graves and not inesperados:
+                    print('SEVERE conocido de Embedded Web: sonda HTTPS deshabilitada.')
+                if inesperados:
+                    raise AssertionError('Errores SEVERE inesperados; revise OSCAR_LOG_FILE')
+                if os.environ.get('OSCAR_PAUSA_VISUAL') == '1':
+                    if not sys.stdin.isatty():
+                        raise RuntimeError('OSCAR_PAUSA_VISUAL requiere una terminal interactiva')
+                    print(f'Abre {base} para revisar las pantallas temporales.')
+                    print('Administrador ficticio: adminprueba / Prueba123; cliente: cliente01 / Prueba123.')
+                    input('Presiona Enter para cerrar la aplicación y eliminar los datos de prueba... ')
                 # Simular una caída solo del clúster temporal y verificar el mensaje de login.
                 run([bindir/'pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop'], env)
                 postgres_activo = False
@@ -449,6 +547,13 @@ def main():
                 assert 'SoloPrueba123' not in page, 'La respuesta expuso la contraseña JDBC'
                 print('OK: acceso por rol, formularios, catálogo, alta, edición, baja, logout y caída de PostgreSQL temporales.')
         finally:
+            error_limpieza = None
+            if dominio_intentado:
+                try:
+                    run([asadmin, 'stop-domain', '--domaindir', domains, 'pruebas'], env)
+                except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+                    if dominio_activo:
+                        error_limpieza = error
             if server is not None:
                 server.terminate()
                 try:
@@ -458,6 +563,8 @@ def main():
                     server.wait()
             if postgres_activo:
                 run([bindir/'pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop'], env)
+            if error_limpieza:
+                raise RuntimeError('No se pudo detener el dominio temporal') from error_limpieza
 
 
 if __name__ == '__main__':
