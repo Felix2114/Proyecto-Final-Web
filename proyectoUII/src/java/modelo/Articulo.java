@@ -49,10 +49,10 @@ public class Articulo implements java.io.Serializable {
     public int getBajaLogica() { return this.bajaLogica; }
     public void setBajaLogica(int bajaLogica) { this.bajaLogica = bajaLogica; }
 
-    private static final String COLUMNAS = "clave, nombre, marca, fechaSalida, tipo, precio, existencia, "
+    static final String COLUMNAS = "clave, nombre, marca, fechaSalida, tipo, precio, existencia, "
             + "requisitosHW, requisitosSW, descripcion, imagen, bajaLogica";
 
-    private void cargar(ResultSet resultado) throws SQLException {
+    void cargar(ResultSet resultado) throws SQLException {
         clave = resultado.getString("clave");
         nombre = resultado.getString("nombre");
         marca = resultado.getString("marca");
