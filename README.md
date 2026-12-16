@@ -14,7 +14,7 @@ Proyecto web heredado de catálogo de software, desarrollado con JavaServer Face
 
 ## Datos y configuración históricos
 
-Los scripts y el código incluyen usuarios y contraseñas heredados de ejemplo. Deben usarse únicamente en un entorno local y aislado de pruebas; **no son credenciales aptas para producción**. La configuración de conexión y el manejo de contraseñas se revisarán durante la migración. No se deben añadir credenciales reales ni archivos de configuración privados al repositorio.
+Los scripts históricos y los datos de prueba incluyen usuarios y contraseñas de ejemplo. Deben usarse únicamente en un entorno local y aislado; **no son credenciales aptas para producción**. La contraseña de la conexión JDBC se proporciona fuera del código. No se deben añadir credenciales reales ni archivos de configuración privados al repositorio.
 
 Las carpetas generadas `proyectoUII/build/`, `proyectoUII/dist/` y `compilacion-maven/target/` no se versionan. La copia recibida de `build/` contiene bibliotecas antiguas y `dist/` contiene un WAR histórico; un clon no incluye esos artefactos.
 
@@ -24,7 +24,40 @@ Para compilar con JDK 17 y ejecutar las pruebas Java, entra en `compilacion-mave
 
 Los beans CDI conservan los nombres usados por las vistas: `oConsArticulos` y `oLogin` tienen ámbito de petición; `oIdentificado` y `oEdicion`, de sesión. El login modifica la instancia CDI de `oIdentificado`; al cerrar sesión se invalida la sesión HTTP. Las clases de datos relacionadas son serializables y no serializan sus objetos de acceso a datos.
 
-Para configurar PostgreSQL fuera del código define en el entorno del servidor **las tres** variables `TIENDASW_DB_URL`, `TIENDASW_DB_USER` y `TIENDASW_DB_PASSWORD`. Por ejemplo, la URL de la base local aislada preparada para este proyecto es `jdbc:postgresql://127.0.0.1:55437/tiendasw_pruebas`. La contraseña del rol debe suministrarse localmente y mantenerse fuera del repositorio. Una configuración parcial o con valores vacíos falla; si no se define ninguna de las tres variables se conserva la conexión histórica a `localhost/tiendasw`. Para las pruebas usa siempre la configuración de una instancia aislada y no la conexión histórica.
+Para configurar PostgreSQL fuera del código define en el entorno del servidor **las tres** variables `TIENDASW_DB_URL`, `TIENDASW_DB_USER` y `TIENDASW_DB_PASSWORD`. Por ejemplo, la URL de la base local aislada preparada para este proyecto es `jdbc:postgresql://127.0.0.1:55437/tiendasw_pruebas`. La contraseña del rol debe suministrarse localmente y mantenerse fuera del repositorio. Si falta alguna variable o contiene solo espacios, la conexión falla; ya no existe la conexión histórica predeterminada. Define las variables en el proceso que **inicia GlassFish**, no solo en una terminal posterior a su arranque. Por ejemplo, para una instancia local aislada ya preparada:
+
+```bash
+export TIENDASW_DB_URL='jdbc:postgresql://127.0.0.1:55437/tiendasw_pruebas'
+export TIENDASW_DB_USER='tiendasw_pruebas_app'
+read -rs TIENDASW_DB_PASSWORD
+export TIENDASW_DB_PASSWORD
+# Iniciar GlassFish desde esta misma terminal, según la instalación local.
+```
+
+Introduce la contraseña local al solicitarla, sin guardarla en el repositorio. Si GlassFish funciona como servicio, configura su entorno mediante el mecanismo protegido de ese servicio y reinícialo. El proyecto usa `DriverManager` y variables de entorno en lugar de un pool JNDI: el controlador PostgreSQL 42.7.15 viene en el WAR y cada operación cierra su conexión. Esta opción facilita pruebas sin configurar recursos propios del servidor, pero no proporciona un pool administrado. La contraseña de las cuentas de la aplicación continúa almacenada en texto plano en el esquema heredado; su sustitución requiere una migración de autenticación posterior.
+
+### Cambios de acceso a datos
+
+Las búsquedas y operaciones de artículos, usuarios y clientes utilizan parámetros JDBC, y las conexiones, sentencias y resultados se cierran incluso si ocurre un error. Las operaciones individuales se confirman con el modo automático de JDBC; el alta de cliente escribe usuario y cliente en una sola transacción y revierte ambas inserciones si falla alguna. La sentencia heredada de alta de cliente tenía errores de sintaxis: ahora puede completar esa operación desde el modelo, aunque la pantalla de registro sigue sin estar terminada. La baja de artículos sigue siendo lógica.
+
+Las cadenas se leen tal como las devuelve PostgreSQL: ya no se sustituyen comillas dobles por `&quot;` dentro de los datos. Los teléfonos opcionales nulos se conservan como `null`. Las fechas se transfieren como tipo SQL `DATE`. La configuración incompleta produce un error en vez de usar credenciales históricas, por lo que es obligatorio configurar las variables antes del despliegue. El inicio de sesión informa un error genérico si la base no está disponible.
+
+### Crear una base local de prueba persistente
+
+Utiliza una instancia PostgreSQL 16 aislada y vacía. Comprueba primero que no existan allí la base `tiendasw_pruebas` ni el rol `tiendasw_pruebas_app`: los roles pertenecen al clúster completo. Desde la raíz del proyecto, sustituye los valores entre `<...>` por los de esa instancia y un administrador de prueba, y ejecuta en orden:
+
+```bash
+export PGHOST='<host_o_socket_aislado>' PGPORT='<puerto_aislado>' PGUSER='<administrador_local>'
+export PGCLIENTENCODING=UTF8
+createuser --login --pwprompt tiendasw_pruebas_app
+createdb --encoding=UTF8 --template=template0 tiendasw_pruebas
+psql -X -v ON_ERROR_STOP=1 -d tiendasw_pruebas -f script/pruebas/01_esquema.sql
+psql -X -v ON_ERROR_STOP=1 -d tiendasw_pruebas -f script/pruebas/02_datos.sql
+psql -X -v ON_ERROR_STOP=1 -d tiendasw_pruebas -f script/pruebas/03_permisos.sql
+psql -X -v ON_ERROR_STOP=1 -d tiendasw_pruebas -f script/pruebas/04_verificacion.sql
+```
+
+`createuser` pide una contraseña de base de datos local. El administrador debe poder crear el rol, crear la base y conceder permisos. La instancia debe permitir las conexiones según su configuración de autenticación. Detente si falla un paso; los scripts no reinician una base existente ni deben repetirse sobre datos ya cargados. En esa base, las cuentas **ficticias** de la aplicación son `adminprueba` y `cliente01`, ambas con contraseña `Prueba123`; son distintas del rol de PostgreSQL y no son aptas para producción.
 
 ### Prueba de sesiones en instancias temporales
 
@@ -41,7 +74,7 @@ python3 compilacion-maven/src/test/python/verificar_cdi_aislado.py
 
 Si el JAR de GlassFish está en otro lugar, proporciona su ruta mediante `GLASSFISH_EMBEDDED_JAR`. La prueba levanta un clúster PostgreSQL desechable y GlassFish en puertos locales, crea y carga una base de prueba, y elimina los datos temporales al terminar. PostgreSQL usa `trust` únicamente en esa instancia temporal, escuchando solo en `127.0.0.1`. No usa ni modifica la instancia PostgreSQL persistente.
 
-La prueba automatiza bienvenida, login válido e inválido, catálogo, navegación y recursos con el contexto `/proyecto`, modificación y baja lógica en la base temporal, dos sesiones simultáneas, logout y rechazo de la cookie anterior. También comprueba identificadores de las filas y fechas de fin de año. Es una comprobación HTTP separada: **no se ejecuta automáticamente con `mvn verify`**. No acredita todos los flujos CRUD ni la pasivación real de CDI. El filtro de acceso aún no está registrado; falta probar y aplicar autorización de rutas y roles.
+La prueba automatiza bienvenida, login válido e inválido, catálogo, navegación y recursos con el contexto `/proyecto`, modificación y baja lógica en la base temporal, dos sesiones simultáneas, logout y rechazo de la cookie anterior. Además comprueba JDBC con acentos, comillas y apóstrofos, intentos de inyección, alta de cliente y rollback, cierre de conexiones y fecha de fin de año. Al final detiene PostgreSQL temporal y verifica el mensaje del login ante un fallo de conexión. También comprueba identificadores de las filas y fechas de fin de año. Es una comprobación HTTP separada: **no se ejecuta automáticamente con `mvn verify`**. El alta de artículos y clientes se comprueba directamente en JDBC, no mediante sus pantallas; no acredita todos los flujos CRUD ni la pasivación real de CDI. El filtro de acceso aún no está registrado; falta probar y aplicar autorización de rutas y roles.
 
 ## Vistas y configuración de GlassFish
 
