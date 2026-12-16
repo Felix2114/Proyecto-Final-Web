@@ -11,7 +11,7 @@ import java.util.Vector;
 
 /**
  * Clase que realiza el acceso a la base de datos.
- * Driver, sUrl, sUsr, sPwd están fijos, pero deben leerse de un archivo encriptado
+ * La conexion puede configurarse con variables de entorno; se conserva el valor heredado.
  * Autor: Beatriz A. Olivares Zepahua
  * Fecha: Enero 2004
  */
@@ -23,9 +23,23 @@ public final class AccesoDatos {
     private java.sql.Connection oConexion;  // La conexión
     
    public AccesoDatos() throws Exception {
-        sUrl = "jdbc:postgresql://localhost/tiendasw";
-        sUsr = "usrtiendasw";
-        sPwd = "usrtiendasw";
+        String url = System.getenv("TIENDASW_DB_URL");
+        String usuario = System.getenv("TIENDASW_DB_USER");
+        String contrasena = System.getenv("TIENDASW_DB_PASSWORD");
+        if (url == null && usuario == null && contrasena == null) {
+            // Compatibilidad con la configuracion heredada mientras se completa la migracion.
+            sUrl = "jdbc:postgresql://localhost/tiendasw";
+            sUsr = "usrtiendasw";
+            sPwd = "usrtiendasw";
+        } else {
+            if (url == null || url.isBlank() || usuario == null || usuario.isBlank()
+                    || contrasena == null || contrasena.isBlank()) {
+                throw new IllegalStateException("Defina TIENDASW_DB_URL, TIENDASW_DB_USER y TIENDASW_DB_PASSWORD");
+            }
+            sUrl = url;
+            sUsr = usuario;
+            sPwd = contrasena;
+        }
     }
 
     /**
@@ -192,9 +206,9 @@ public final class AccesoDatos {
     public String toString() {
         StringBuffer s = new StringBuffer();
         s.append("Class = DataAccess \n");
-        s.append("    static sUrl  = " + sUrl + "\n");
+        s.append("    static sUrl  = [oculta]\n");
         s.append("    static sUsr = " + sUsr + "\n");
-        s.append("    static sPwd  = " + sPwd + "\n");
+        s.append("    static sPwd  = [oculta]\n");
         s.append("    oConexion = " + oConexion + "\n");
         return s.toString();
     }
