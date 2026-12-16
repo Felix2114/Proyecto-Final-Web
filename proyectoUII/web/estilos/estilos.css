@@ -943,3 +943,21 @@ noscript div { background: #ccc; border: 1px solid #900; margin: 20px 0; padding
     padding-top: 0px;
     font-weight:100;
 }
+/* Búsqueda y navegación del catálogo principal. */
+.filtros-catalogo {
+    box-sizing: border-box;
+    max-width: 650px;
+    margin: 0 0 18px;
+    padding: 16px;
+    border: 1px solid #aaa;
+    background: #eee;
+}
+.filtros-catalogo h2 { margin: 0 0 12px; color: #08628e; }
+.filtros-campos { display: flex; flex-wrap: wrap; gap: 12px; }
+.filtros-campos > div { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; }
+.filtros-campos input { box-sizing: border-box; width: 100%; padding: 5px; }
+.filtros-catalogo input[type="submit"] { width: auto; padding: 7px 12px; background: #444; border: 0; border-radius: 12px; cursor: pointer; }
+.filtros-acciones, .paginacion-catalogo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.paginacion-catalogo { justify-content: space-between; }
+.filtros-catalogo input:disabled { opacity: .5; cursor: default; }
+.catalogo-vacio { max-width: 618px; padding: 15px; margin-bottom: 12px; background: #fff; border: 1px solid #aaa; }

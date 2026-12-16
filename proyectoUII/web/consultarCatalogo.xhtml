@@ -14,8 +14,28 @@
                 <p><h:outputText value="&nbsp;"/></p>
                 <p><br/><br/></p>
                 <div style="height:8px"></div>
+                <h:form id="filtros" styleClass="filtros-catalogo">
+                    <h2>Buscar productos</h2>
+                    <div class="filtros-campos">
+                        <h:panelGroup layout="block" styleClass="filtro-campo"><h:outputLabel for="nombre" value="Nombre"/><h:inputText id="nombre" value="#{oCatalogo.nombre}" maxlength="100"/></h:panelGroup>
+                        <h:panelGroup layout="block" styleClass="filtro-campo"><h:outputLabel for="marca" value="Marca"/><h:inputText id="marca" value="#{oCatalogo.marca}" maxlength="100"/></h:panelGroup>
+                        <h:panelGroup layout="block" styleClass="filtro-campo"><h:outputLabel for="categoria" value="Categoría"/><h:inputText id="categoria" value="#{oCatalogo.categoria}" maxlength="100"/></h:panelGroup>
+                    </div>
+                    <div class="filtros-acciones">
+                        <h:commandButton id="buscar" value="Filtrar" action="#{oCatalogo.filtrar}" styleClass="submit2"/>
+                        <h:commandButton id="limpiar" value="Limpiar filtros" action="#{oCatalogo.limpiar}" styleClass="submit2"/>
+                    </div>
+                    <div class="paginacion-catalogo">
+                        <h:commandButton id="anterior" value="Anterior" action="#{oCatalogo.anterior}" disabled="#{oCatalogo.primera}" styleClass="submit2"/>
+                        <h:outputText id="pagina" value="Página #{oCatalogo.pagina} de #{oCatalogo.totalPaginas} · #{oCatalogo.total} #{oCatalogo.total == 1 ? 'producto' : 'productos'}"/>
+                        <h:commandButton id="siguiente" value="Siguiente" action="#{oCatalogo.siguiente}" disabled="#{oCatalogo.ultima}" styleClass="submit2"/>
+                    </div>
+                </h:form>
+                <h:panelGroup rendered="#{oCatalogo.total == 0}" layout="block" styleClass="catalogo-vacio">
+                    No se encontraron productos con esos filtros.
+                </h:panelGroup>
                 <h:form id="articulos">
-                    <h:dataTable value="#{oConsArticulos.lista}" var="oArt" border="1" width="650px" styleClass="tablaCreada">
+                    <h:dataTable value="#{oCatalogo.lista}" var="oArt" border="1" width="650px" styleClass="tablaCreada">
                         <h:column>
                             <h:panelGrid columns="1" width="650px" columnClasses="articulo">
                                 <h:graphicImage class="imgImagen" url="/imagenes/#{oArt.imagen}.jpg"/>

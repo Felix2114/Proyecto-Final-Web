@@ -66,6 +66,10 @@ def puerto_base_libre(excluidos):
     raise RuntimeError('No se encontró un conjunto libre de puertos para GlassFish')
 
 
+def claves_catalogo(pagina):
+    return re.findall(r'<span[^>]*class="txtClave"[^>]*>([^<]+)</span>', pagina)
+
+
 class Forms(HTMLParser):
     def __init__(self, html):
         super().__init__()
@@ -155,8 +159,22 @@ class Browser:
                     return self.request(form['attrs']['action'], fields)
         raise AssertionError('No se encontró el enlace de logout')
 
+    def catalogo_accion(self, pagina, accion, nombre=None, marca=None, categoria=None):
+        formulario = next(f for f in Forms(pagina).forms if f['attrs'].get('id') == 'filtros')
+        campos = {x['name']: x.get('value', '') for x in formulario['inputs']
+                  if x.get('name') and x.get('type') in ('hidden', 'text')}
+        for campo, valor in (('nombre', nombre), ('marca', marca), ('categoria', categoria)):
+            if valor is not None:
+                campos['filtros:' + campo] = valor
+        boton = next(x for x in formulario['inputs'] if x.get('name') == 'filtros:' + accion)
+        assert 'disabled' not in boton, f'Botón {accion} deshabilitado'
+        campos[boton['name']] = boton.get('value', '')
+        return self.request(formulario['attrs']['action'], campos)
+
     def seleccionar(self, nombre, accion='Modificar', view='consultarCatalogo.xhtml'):
         _, page = self.request('/faces/' + view)
+        if any(form['attrs'].get('id') == 'filtros' for form in Forms(page).forms):
+            _, page = self.catalogo_accion(page, 'buscar', nombre=nombre, marca='', categoria='')
         form = next(form for form in Forms(page).forms
                     if any(x.get('type') == 'submit' and x.get('value') == accion for x in form['inputs']))
         row = page.split(nombre, 1)[1]
@@ -266,6 +284,7 @@ def main():
             classpath = os.pathsep.join(str(path) for path in (
                 ROOT/'compilacion-maven/target/test-classes', ROOT/'compilacion-maven/target/classes', jdbc_jar))
             print(run([JAVA, '-cp', classpath, 'modelo.JdbcAisladoProbe'], env).strip())
+            print(run([JAVA, '-cp', classpath, 'modelo.CatalogoAisladoProbe'], env).strip())
             conexiones = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
                 "SELECT count(*) FROM pg_stat_activity WHERE usename = 'tiendasw_pruebas_app'"], env).strip()
             assert conexiones == '0', f'Quedaron conexiones JDBC abiertas: {conexiones}'
@@ -320,10 +339,54 @@ def main():
                 assert 'Modificar' not in page and 'Eliminar' not in page and 'Agregar' not in page, 'Visitante vio acciones administrativas'
                 assert '2020-12-31' in page, 'La fecha de fin de año no se mostró correctamente'
                 pictures = [resource for resource in Forms(page).resources if '/imagenes/' in resource]
-                assert len(pictures) == 12, 'Faltan imágenes del catálogo'
+                assert len(pictures) == 10, 'La primera página debe tener 10 imágenes de productos'
                 for resource in set(pictures):
                     assert '/faces/imagenes/' not in resource, f'Ruta de imagen incorrecta: {resource}'
                     visitante.opener.open(urljoin(base, resource), timeout=10).close()
+                # Páginas y filtros se ejercitan con ViewState reales y sesiones separadas.
+                claves_primera = claves_catalogo(page)
+                assert len(claves_primera) == 10 and 'Página 1 de 2' in page, 'Primera página incorrecta'
+                status, segunda = visitante.catalogo_accion(page, 'siguiente')
+                claves_segunda = claves_catalogo(segunda)
+                assert status == 200 and 'Página 2 de 2' in segunda and len(claves_segunda) == 2
+                assert not set(claves_primera) & set(claves_segunda), 'Una fila se repitió entre páginas'
+                assert 'SW00013' not in segunda, 'Apareció un producto dado de baja'
+                _, filtrada = visitante.catalogo_accion(segunda, 'buscar', nombre='Office')
+                assert 'Página 1 de 1' in filtrada and 'SW00001' in filtrada and '1 producto' in filtrada
+                _, combinada = visitante.catalogo_accion(filtrada, 'buscar', nombre='Hoja',
+                                                           marca='DemoSoft', categoria='Ofimática')
+                assert claves_catalogo(combinada) == ['SW00006'] and '1 producto' in combinada, 'Filtros combinados incorrectos'
+                _, vacia = visitante.catalogo_accion(combinada, 'buscar', nombre='sin-coincidencias')
+                assert 'No se encontraron productos con esos filtros.' in vacia and '0 productos' in vacia
+                _, limpia = visitante.catalogo_accion(vacia, 'limpiar')
+                assert 'Página 1 de 2' in limpia and len(claves_catalogo(limpia)) == 10
+                # Alterar filtros desde la segunda página y pulsar Anterior también vuelve a la primera.
+                _, segunda = visitante.catalogo_accion(limpia, 'siguiente')
+                _, cambio = visitante.catalogo_accion(segunda, 'anterior', nombre='Office')
+                assert 'Página 1 de 1' in cambio and 'SW00001' in cambio
+                otra_sesion = Browser(base)
+                _, otra = otra_sesion.request('/faces/consultarCatalogo.xhtml')
+                _, otra = otra_sesion.catalogo_accion(otra, 'buscar', marca='DevDemo')
+                assert 'SW00009' in claves_catalogo(otra) and 'SW00001' not in claves_catalogo(otra)
+                _, propia = visitante.catalogo_accion(cambio, 'buscar', nombre='Office')
+                assert 'SW00001' in claves_catalogo(propia) and 'SW00009' not in claves_catalogo(propia)
+                _, otra = otra_sesion.catalogo_accion(otra, 'buscar', marca='DevDemo')
+                assert 'SW00009' in claves_catalogo(otra) and 'SW00001' not in claves_catalogo(otra), 'Los filtros cruzaron sesiones'
+                _, pestana1 = visitante.request('/faces/consultarCatalogo.xhtml')
+                _, pestana2 = visitante.request('/faces/consultarCatalogo.xhtml')
+                _, pestana1 = visitante.catalogo_accion(pestana1, 'buscar', nombre='Office')
+                _, pestana2 = visitante.catalogo_accion(pestana2, 'buscar', marca='DevDemo')
+                _, pestana1 = visitante.catalogo_accion(pestana1, 'buscar')
+                assert claves_catalogo(pestana1) == ['SW00001'], 'Los filtros cruzaron vistas de una sesión'
+                run([*psql, '-d', 'tiendasw_pruebas', '-c',
+                     "INSERT INTO articulo SELECT 'PG90000', 'Edición d''Óscar', 'Marca Ágil', "
+                     "fechasalida, 'Prueba', precio, existencia, requisitosHW, requisitosSW, "
+                     "descripcion, imagen, 0 FROM articulo WHERE clave='SW00001'"], env)
+                _, especial = otra_sesion.catalogo_accion(otra, 'buscar', nombre="d'Óscar",
+                                                            marca='Ágil', categoria='Prueba')
+                assert 'PG90000' in especial and '1 producto' in especial, 'Falló filtro con acentos y apóstrofo'
+                run([*psql, '-d', 'tiendasw_pruebas', '-c', "DELETE FROM articulo WHERE clave='PG90000'"], env)
+                print('OK: filtros, limpieza, paginación, sesiones y caracteres especiales por HTTP.')
                 # La URL directa se protege aun cuando no exista una sesión previa.
                 sin_sesion = Browser(base)
                 for path in ('/faces/articuloEdicion.xhtml', 'articuloEdicion.xhtml'):
@@ -349,8 +412,8 @@ def main():
                 ids = Forms(page).ids
                 checks = [item for item in ids if item.endswith(':checkbox')]
                 amounts = [item for item in ids if item.endswith(':nCantidad')]
-                assert len(checks) == 12 and len(set(checks)) == 12, 'Casillas de cliente ausentes o con identificadores duplicados'
-                assert len(amounts) == 12 and len(set(amounts)) == 12, 'Cantidades de cliente ausentes o con identificadores duplicados'
+                assert len(checks) == 10 and len(set(checks)) == 10, 'Casillas de cliente ausentes o con identificadores duplicados'
+                assert len(amounts) == 10 and len(set(amounts)) == 10, 'Cantidades de cliente ausentes o con identificadores duplicados'
                 assert 'Modificar' not in page and 'Eliminar' not in page, 'Cliente vio acciones administrativas'
                 assert page.count('El producto aún no sale a la venta') == 1, 'Aviso de fecha futura incorrecto'
                 _, page = cliente.request('/faces/consultarCatalogo_2.xhtml')

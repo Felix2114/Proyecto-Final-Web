@@ -24,6 +24,8 @@ Para compilar con JDK 17 y ejecutar las pruebas Java, entra en `compilacion-mave
 
 Los beans CDI conservan los nombres usados por las vistas: `oConsArticulos` y `oLogin` tienen ámbito de petición; `oIdentificado` y `oEdicion`, de sesión. El login modifica la instancia CDI de `oIdentificado`; al cerrar sesión se invalida la sesión HTTP. Las clases de datos relacionadas son serializables y no serializan sus objetos de acceso a datos.
 
+El catálogo principal utiliza además `oCatalogo`, con ámbito de vista: cada vista conserva sus filtros y su página sin compartirlos con otras sesiones o pestañas.
+
 Para configurar PostgreSQL fuera del código define en el entorno del servidor **las tres** variables `TIENDASW_DB_URL`, `TIENDASW_DB_USER` y `TIENDASW_DB_PASSWORD`. Por ejemplo, la URL de la base local aislada preparada para este proyecto es `jdbc:postgresql://127.0.0.1:55437/tiendasw_pruebas`. La contraseña del rol debe suministrarse localmente y mantenerse fuera del repositorio. Si falta alguna variable o contiene solo espacios, la conexión falla; ya no existe la conexión histórica predeterminada. Define las variables en el proceso que **inicia GlassFish**, no solo en una terminal posterior a su arranque. Por ejemplo, para una instancia local aislada ya preparada:
 
 ```bash
@@ -133,6 +135,14 @@ Cada `GLASSFISH_HOME` debe contener `bin/asadmin`. La prueba imprime el SHA-256 
 El catálogo es público. Solo la sesión autenticada como administrador puede registrar, modificar o dar de baja un artículo. `FiltroAcceso` está registrado para las rutas directas `/faces/articuloEdicion.xhtml` y `/articuloEdicion.xhtml`: un visitante o cliente recibe HTTP 403. La acción `oEdicion.almacena` vuelve a comprobar el rol justo antes de ejecutar cualquiera de las tres operaciones; esta segunda comprobación también cubre la navegación interna de Faces desde el catálogo. La baja sigue siendo lógica.
 
 Esto corrige una debilidad heredada: el filtro no estaba registrado y solo verificaba la existencia de una sesión identificada; la acción de guardado no comprobaba el rol. Ocultar los botones no era una autorización suficiente. Una operación desconocida ya no se interpreta como modificación. El rol se establece al iniciar sesión según el tipo de usuario consultado; cambiar el rol en la base no revoca por sí mismo una sesión ya iniciada. Si se agrega otro controlador que escriba artículos, deberá comprobar la autorización antes de llamar al modelo.
+
+## Búsqueda y paginación del catálogo
+
+En **Consultar catálogo**, escribe parte del nombre, la marca o la categoría y pulsa **Filtrar**. Los campos se pueden combinar; los espacios al principio y al final se eliminan. **Limpiar filtros** vuelve a mostrar todos los productos activos. Los botones **Anterior** y **Siguiente** muestran hasta 10 productos por página y el indicador señala la página y el total. Cuando no hay coincidencias aparece un mensaje. El catálogo sigue siendo público y las acciones de administración siguen reservadas al administrador.
+
+Los valores se pasan a PostgreSQL mediante parámetros; `%`, `_` y `!` se buscan como caracteres literales. La búsqueda utiliza `ILIKE`: las reglas concretas de mayúsculas y minúsculas dependen de la configuración regional de la base, y los acentos no se eliminan. Se ordena por nombre y después por clave única para desempatar. La base cuenta los resultados y devuelve solo la página solicitada con `LIMIT` y `OFFSET`; ambas consultas comparten una instantánea de lectura. Entre páginas, las altas o bajas concurrentes pueden desplazar resultados. Al filtrar o limpiar se vuelve a la primera página. Al regresar de una edición se abre una vista nueva con filtros vacíos; vuelve a filtrar si lo necesitas.
+
+La prueba aislada comprueba filtros combinados, sin resultados, caracteres especiales, bajas lógicas, páginas con menos de 10, exactamente 10 y más de 10 resultados, última página y empates de nombre. La prueba HTTP añade navegación, cambio de filtros desde otra página, limpieza, edición por administrador y separación de sesiones y vistas. Se ejecuta con el comando de verificación aislada indicado arriba, por separado de `mvn verify`. Las variantes históricas `consultarCatalogo_1.xhtml` y `consultarCatalogo_2.xhtml` siguen siendo prototipos y no incorporan esta función.
 
 ## Vistas y configuración de GlassFish
 
