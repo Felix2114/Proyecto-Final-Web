@@ -167,6 +167,7 @@ def main():
         options = f"-k {shlex.quote(str(sock))} -p {pg_port} -c listen_addresses=127.0.0.1 -c unix_socket_permissions=0700"
         run([bindir/'pg_ctl', '-D', data, '-l', root/'postgres.log', '-o', options, '-w', 'start'], env)
         server = None
+        postgres_activo = True
         try:
             psql = [bindir/'psql', '-X', '-h', sock, '-p', pg_port, '-U', admin, '-v', 'ON_ERROR_STOP=1']
             run([*psql, '-d', 'postgres'], env,
@@ -184,7 +185,22 @@ def main():
             (root/'domain.xml').write_text(domain.replace(old, new), encoding='utf-8')
             shutil.copyfile(WAR, root/'app.war')
             env.update(TIENDASW_DB_URL=f'jdbc:postgresql://127.0.0.1:{pg_port}/tiendasw_pruebas',
-                       TIENDASW_DB_USER='tiendasw_pruebas_app', TIENDASW_DB_PASSWORD='SoloPrueba123')
+                       TIENDASW_DB_USER='tiendasw_pruebas_app', TIENDASW_DB_PASSWORD='SoloPrueba123',
+                       TIENDASW_PRUEBA_DESECHABLE='1')
+            # El probe se ejecuta exclusivamente después de crear esta base temporal.
+            with ZipFile(WAR) as archive:
+                drivers = [name for name in archive.namelist()
+                           if re.fullmatch(r'WEB-INF/lib/postgresql-[^/]+\.jar', name)]
+                if len(drivers) != 1:
+                    raise RuntimeError('El WAR debe incluir exactamente un controlador PostgreSQL')
+                jdbc_jar = root/'postgresql.jar'
+                jdbc_jar.write_bytes(archive.read(drivers[0]))
+            classpath = os.pathsep.join(str(path) for path in (
+                ROOT/'compilacion-maven/target/test-classes', ROOT/'compilacion-maven/target/classes', jdbc_jar))
+            print(run([JAVA, '-cp', classpath, 'modelo.JdbcAisladoProbe'], env).strip())
+            conexiones = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                "SELECT count(*) FROM pg_stat_activity WHERE usename = 'tiendasw_pruebas_app'"], env).strip()
+            assert conexiones == '0', f'Quedaron conexiones JDBC abiertas: {conexiones}'
             with (root/'glassfish.log').open('w') as log:
                 server = subprocess.Popen([str(JAVA), '-jar', str(JAR), f'--httpPort={http_port}',
                                            f'--domainConfigFile={root}/domain.xml',
@@ -341,7 +357,13 @@ def main():
                 assert status == 200, f'Falló logout del cliente: HTTP {status}'
                 _, page = cliente.request('/faces/index.xhtml')
                 assert 'cliente01' not in page and 'Logout' not in page, 'La sesión del cliente no se cerró'
-                print('OK: vistas, recursos, validaciones, edición, baja lógica y sesiones en GlassFish 7.1.1 y PostgreSQL 16 temporales.')
+                # Simular una caída solo del clúster temporal y verificar el mensaje de login.
+                run([bindir/'pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop'], env)
+                postgres_activo = False
+                status, page = visitante.login('adminprueba', 'Prueba123')
+                assert status == 200 and 'No fue posible iniciar sesión' in page, 'No se informó el fallo de conexión'
+                assert 'SoloPrueba123' not in page, 'La respuesta expuso la contraseña JDBC'
+                print('OK: vistas, recursos, validaciones, edición, baja lógica, sesiones y caída de PostgreSQL temporales.')
         finally:
             if server is not None:
                 server.terminate()
@@ -350,7 +372,8 @@ def main():
                 except subprocess.TimeoutExpired:
                     server.kill()
                     server.wait()
-            run([bindir/'pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop'], env)
+            if postgres_activo:
+                run([bindir/'pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop'], env)
 
 
 if __name__ == '__main__':
