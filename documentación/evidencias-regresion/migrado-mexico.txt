@@ -1,8 +1,0 @@
-OK: JDBC, transacción, caracteres especiales, fecha y baja lógica.
-Fecha migrada: escrita=2019-06-15, almacenada=2019-06-15, mostrada=2019-06-15
-Fecha migrada: escrita=2020-12-31, almacenada=2020-12-31, mostrada=2020-12-31
-Fecha migrada: escrita=2021-01-01, almacenada=2021-01-01, mostrada=2021-01-01
-Fecha migrada: escrita=2020-02-29, almacenada=2020-02-29, mostrada=2020-02-29
-Fecha migrada: escrita=2020-12-31, almacenada=2020-12-31, mostrada=2020-12-31
-Registro GlassFish antes de la caída deliberada: 0 líneas SEVERE, 1 WARNING.
-OK: acceso por rol, formularios, catálogo, alta, edición, baja, logout y caída de PostgreSQL temporales.
