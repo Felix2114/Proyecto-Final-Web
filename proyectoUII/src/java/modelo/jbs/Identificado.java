@@ -3,10 +3,10 @@ package modelo.jbs;
 import modelo.Usuario;
 import modelo.Cliente;
 import java.io.Serializable;
-import javax.faces.bean.ManagedBean;
-import javax.faces.bean.SessionScoped;
+import jakarta.inject.Named;
+import jakarta.enterprise.context.SessionScoped;
 
-@ManagedBean(name="oIdentificado")
+@Named("oIdentificado")
 @SessionScoped
 public class Identificado implements Serializable{
     private static final long serialVersionUID = 1L;

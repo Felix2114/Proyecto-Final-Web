@@ -4,7 +4,8 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Vector;
 
-public class Articulo {
+public class Articulo implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
     private String clave;
     private String nombre;
     private String marca;
@@ -18,7 +19,7 @@ public class Articulo {
     private String imagen;
     private int bajaLogica = 0;
     
-    AccesoDatos oAD = null;
+    transient AccesoDatos oAD = null;
 
     public String getClave() { return this.clave; }
     public void setClave(String clave) { this.clave = clave; }
