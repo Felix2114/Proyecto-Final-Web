@@ -6,7 +6,7 @@ Proyecto web heredado de catálogo de software, migrado a Java 17 y Jakarta EE c
 
 - `proyectoUII/`: código Java, vistas, recursos y configuración original de NetBeans y Ant.
 - `compilacion-maven/`: configuración Maven del WAR y pruebas Java, con fuentes y vistas en `proyectoUII/`.
-- `documentación/`: PDF del diagnóstico del proyecto.
+- `documentación/`: PDF del diagnóstico, matriz de regresión y resultados de las pruebas comparativas.
 - `script/`: scripts históricos de creación y llenado de la base de datos.
 - `script/pruebas/`: scripts UTF-8 para una base aislada PostgreSQL 16.
 - `imagenes/`: imágenes de los diagramas originales.
@@ -94,6 +94,8 @@ Después de las comprobaciones, el programa muestra una dirección `http://127.0
 La prueba del servidor completo crea un dominio temporal sin contraseña de administración, con sus servicios restringidos a loopback; no modifica el dominio predeterminado de GlassFish. Para guardar una copia del registro anterior a la caída de base de datos provocada por la prueba, define `OSCAR_LOG_FILE=/ruta/local/al/archivo.log`; los registros pueden contener detalles del entorno y no deben subirse al repositorio. Sin `GLASSFISH_HOME` se usa la versión Embedded. Si el JAR de Embedded está en otro lugar, proporciona su ruta mediante `GLASSFISH_EMBEDDED_JAR`. La prueba levanta un clúster PostgreSQL desechable y GlassFish en puertos locales, crea y carga una base de prueba, y elimina los datos temporales al terminar. PostgreSQL usa `trust` únicamente en esa instancia temporal, escuchando solo en `127.0.0.1`. No usa ni modifica la instancia PostgreSQL persistente.
 
 La prueba automatiza bienvenida, login válido e inválido, catálogo público, navegación y recursos con el contexto `/proyecto`, alta, modificación y baja lógica por el administrador, dos sesiones simultáneas y logout. También comprueba que visitante y cliente reciben HTTP 403 en las rutas directas y al enviar formularios reales de alta, edición y baja de otra sesión, que no pueden alterar datos mediante botones falsificados del catálogo y que una sesión invalidada no puede reutilizar un formulario. Además comprueba JDBC con acentos, comillas y apóstrofos, intentos de inyección, alta de cliente y rollback, cierre de conexiones y fecha de fin de año. Al final detiene PostgreSQL temporal y verifica el mensaje del login ante un fallo de conexión. También comprueba identificadores de las filas y fechas de fin de año. Es una comprobación HTTP separada: **no se ejecuta automáticamente con `mvn verify`**. El alta de clientes se comprueba directamente en JDBC, no mediante su pantalla; la prueba no acredita todos los flujos ni la pasivación real de CDI.
+
+La [matriz de regresión](documentación/MATRIZ-REGRESION.md) compara estos flujos con una copia reconstruida de las fuentes originales e incluye los comandos, resultados y límites de esa comparación. Las fechas se verificaron en UTC y Ciudad de México; se documentan las diferencias encontradas. Las capturas visuales se guardaron por separado y no forman parte del repositorio.
 
 ## Acceso a la administración de productos
 

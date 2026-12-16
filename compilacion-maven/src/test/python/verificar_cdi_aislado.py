@@ -291,6 +291,11 @@ def main():
                     'No cargó el catálogo en la primera petición'
                 status, page = visitante.request('')
                 assert status == 200 and 'SOFT W' in page, 'No se resolvió la página de bienvenida'
+                if os.environ.get('OSCAR_PAUSA_INICIAL') == '1':
+                    if not sys.stdin.isatty():
+                        raise RuntimeError('OSCAR_PAUSA_INICIAL requiere una terminal interactiva')
+                    print(f'URL inicial de la versión migrada: {base}', flush=True)
+                    input('Presiona Enter para ejecutar la regresión y cerrar el entorno... ')
                 _, page = visitante.request('/faces/index.xhtml')
                 assert 'SOFT W' in page and 'Consultar catálogo' in page, 'No se renderizó la plantilla inicial'
                 for resource in Forms(page).resources:
@@ -466,6 +471,29 @@ def main():
                 dato = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
                             "SELECT fechasalida || '|' || nombre FROM articulo WHERE clave = 'SW00001'"], env).strip()
                 assert dato == '2020-12-31|Office 2010 Prueba', f'El artículo guardado no coincide: {dato}'
+                # Fechas de comparación: normal, cambio de año y año bisiesto.
+                # Se vuelve a guardar el 31 de diciembre para la prueba de baja.
+                for fecha in ('2019-06-15', '2020-12-31', '2021-01-01', '2020-02-29', '2020-12-31'):
+                    status, page = administrador.seleccionar('Office 2010 Prueba')
+                    assert status == 200, f'No se abrió la edición para {fecha}'
+                    formulario = next(form for form in Forms(page).forms
+                                      if any(x.get('name', '').endswith(':txtFecha') for x in form['inputs']))
+                    valores_fecha = {x['name']: x.get('value', '') for x in formulario['inputs']
+                                     if x.get('name') and 'disabled' not in x and x.get('type') in ('hidden', 'text')}
+                    valores_fecha.update({x['attrs']['name']: x['value'] for x in formulario['textareas']
+                                          if x['attrs'].get('name') and 'disabled' not in x['attrs']})
+                    valores_fecha[next(key for key in valores_fecha if key.endswith(':txtFecha'))] = fecha
+                    boton = next(x for x in formulario['inputs']
+                                 if x.get('type') == 'submit' and x.get('value') == 'Modificar')
+                    valores_fecha[boton['name']] = boton['value']
+                    status, pagina_guardada = administrador.request(formulario['attrs']['action'], valores_fecha)
+                    assert status == 200 and 'Office 2010 Prueba' in pagina_guardada, f'Falló guardar {fecha}'
+                    almacenada = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                                      "SELECT fechasalida FROM articulo WHERE clave = 'SW00001'"], env).strip()
+                    assert almacenada == fecha, f'Fecha escrita {fecha}, almacenada {almacenada}'
+                    status, pagina_edicion = administrador.seleccionar('Office 2010 Prueba')
+                    assert status == 200 and fecha in pagina_edicion, f'Fecha {fecha} no se volvió a mostrar'
+                    print(f'Fecha migrada: escrita={fecha}, almacenada={almacenada}, mostrada={fecha}')
                 status, page = administrador.seleccionar('Office 2010 Prueba', accion='Eliminar')
                 assert status == 200 and 'eliminar' in page and '2020-12-31' in page, 'No se abrió la confirmación de baja'
                 delete_form = next(form for form in Forms(page).forms
