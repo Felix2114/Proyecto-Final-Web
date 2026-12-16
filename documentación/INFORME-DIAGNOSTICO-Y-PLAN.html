@@ -21,14 +21,14 @@ code { font-family:'Liberation Mono', monospace; font-size:8.6pt; overflow-wrap:
 <div class="rule"></div>
 <h1>Diagnóstico y plan<br>de migración</h1>
 <p class="subtitle">Aplicación web SOFT W-LEARN<br>Java, Jakarta EE y PostgreSQL</p>
-<p class="meta"><strong>Proyecto:</strong> Proyecto Editado<br><strong>Referencia histórica:</strong> actividad de Lenguajes Web, 2012<br><strong>Fecha de actualización:</strong> 16 de diciembre de 2026<br><strong>Estudiante:</strong> ______________________________<br><strong>Docente y asignatura actuales:</strong> ______________________________</p>
+<p class="meta"><strong>Proyecto:</strong> Proyecto Editado<br><strong>Referencia histórica:</strong> actividad de Lenguajes Web, 2012<br><strong>Fecha de actualización:</strong> 16 de diciembre de 2026<br><strong>Estudiante:</strong> Felix Jose Hernandez Marrero<br><strong>Docente:</strong> Oscar Pulido Prieto<br><strong>Asignatura:</strong> DESARROLLO DE SISTEMAS WEB</p>
 <p class="small">El diagnóstico inicial se elaboró el 11 de diciembre de 2026. Este documento conserva esa perspectiva e incorpora, identificados como posteriores, los hallazgos y resultados registrados durante la migración.</p>
 </section>
 
 <h2>1. Introducción y objetivos</h2>
 <p>SOFT W-LEARN es una aplicación web heredada de 2012 para consultar un catálogo de software. El enunciado histórico solicita inicio de sesión, consulta pública y administración de artículos —alta, cambios y baja lógica— reservada a un administrador autenticado. La actividad actual exige migrar a Java 17 y Jakarta EE, conservar los flujos acordados, añadir una funcionalidad y documentar los resultados.</p>
 <p>Este informe identifica la situación de partida, las dependencias y riesgos, propone un orden de migración con esfuerzo estimado y distingue las observaciones iniciales de las pruebas realizadas después. La funcionalidad elegida posteriormente fue el filtrado y la paginación del catálogo.</p>
-<div class="note warning"><strong>Rúbrica:</strong> se revisó el enunciado facilitado y el desglose histórico de 2012, pero no se encontró la rúbrica de evaluación actual entre los archivos disponibles. Sus criterios, la fecha de entrega y los datos de portada deben confirmarse con el docente. Los porcentajes y plazos de 2012 no se aplican automáticamente.</div>
+<div class="note warning"><strong>Rúbrica:</strong> se revisó el enunciado facilitado y el desglose histórico de 2012, pero no se encontró la rúbrica de evaluación actual entre los archivos disponibles. Sus criterios y la fecha de entrega deben confirmarse con el docente. Los porcentajes y plazos de 2012 no se aplican automáticamente.</div>
 
 <h2>2. Alcance, método y línea base</h2>
 <p>El diagnóstico original se basó en inspección de fuentes, configuración NetBeans/Ant, vistas, descriptores, scripts y metadatos de bibliotecas históricas [E1]. Para distinguir lo recibido de lo modificado se utilizó como referencia el commit inicial <code>bfebd09</code>; los cambios posteriores se contrastaron con el historial, el README y el registro de cambios [E2]. No se modificó <em>Proyecto Original</em>.</p>
