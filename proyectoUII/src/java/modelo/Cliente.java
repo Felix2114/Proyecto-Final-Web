@@ -3,6 +3,7 @@ package modelo;
 import java.util.Vector;
 
 public class Cliente extends Usuario {
+    private static final long serialVersionUID = 1L;
     private String nombreUsuario;
     private String apellidoP;
     private String apellidoM;
@@ -10,7 +11,7 @@ public class Cliente extends Usuario {
     private String telefonoC;
     private String correoE;
     
-    AccesoDatos oAD = null;
+    transient AccesoDatos oAD = null;
     
     public String getNombreUsuario() { return this.nombreUsuario; }
     public void setNombreUsuario(String nombreUsuario) { this.nombreUsuario = nombreUsuario; }
