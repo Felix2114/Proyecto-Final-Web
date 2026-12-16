@@ -44,20 +44,38 @@ class Forms(HTMLParser):
     def __init__(self, html):
         super().__init__()
         self.forms = []
+        self.resources = []
+        self.ids = []
         self.current = None
+        self.textarea = None
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if attrs.get('id'):
+            self.ids.append(attrs['id'])
+        if tag == 'img' and attrs.get('src'):
+            self.resources.append(attrs['src'])
+        if tag == 'link' and attrs.get('rel') == 'stylesheet' and attrs.get('href'):
+            self.resources.append(attrs['href'])
         if tag == 'form':
-            self.current = {'attrs': attrs, 'inputs': [], 'links': []}
+            self.current = {'attrs': attrs, 'inputs': [], 'links': [], 'textareas': []}
             self.forms.append(self.current)
         elif self.current and tag == 'input':
             self.current['inputs'].append(attrs)
         elif self.current and tag == 'a':
             self.current['links'].append(attrs)
+        elif self.current and tag == 'textarea':
+            self.textarea = {'attrs': attrs, 'value': ''}
+            self.current['textareas'].append(self.textarea)
+
+    def handle_data(self, data):
+        if self.textarea is not None:
+            self.textarea['value'] += data
 
     def handle_endtag(self, tag):
+        if tag == 'textarea':
+            self.textarea = None
         if tag == 'form':
             self.current = None
 
@@ -69,6 +87,8 @@ class Browser:
         self.opener = build_opener(HTTPCookieProcessor(self.cookies))
 
     def request(self, path, fields=None, allow_error=False):
+        if path.startswith('/faces/'):
+            path = path.lstrip('/')
         url = urljoin(self.base, path)
         data = None if fields is None else urlencode(fields).encode()
         try:
@@ -109,6 +129,17 @@ class Browser:
                     return self.request(form['attrs']['action'], fields)
         raise AssertionError('No se encontró el enlace de logout')
 
+    def seleccionar(self, nombre, accion='Modificar', view='consultarCatalogo.xhtml'):
+        _, page = self.request('/faces/' + view)
+        form = next(form for form in Forms(page).forms
+                    if any(x.get('type') == 'submit' and x.get('value') == accion for x in form['inputs']))
+        row = page.split(nombre, 1)[1]
+        match = re.search(r'<input[^>]*name="([^"]+)"[^>]*value="' + re.escape(accion) + r'"', row)
+        assert match, f'No se encontró el botón {accion} para {nombre}'
+        fields = {x['name']: x.get('value', '') for x in form['inputs'] if x.get('name') and x.get('type') == 'hidden'}
+        fields[match.group(1)] = accion
+        return self.request(form['attrs']['action'], fields)
+
 
 def main():
     if not __debug__:
@@ -142,6 +173,8 @@ def main():
                 'CREATE ROLE tiendasw_pruebas_app LOGIN;\nCREATE DATABASE tiendasw_pruebas ENCODING \'UTF8\' TEMPLATE template0;\n')
             for filename in ('01_esquema.sql', '02_datos.sql', '03_permisos.sql', '04_verificacion.sql'):
                 run([*psql, '-d', 'tiendasw_pruebas', '-f', ROOT/'script/pruebas'/filename], env)
+            run([*psql, '-d', 'tiendasw_pruebas', '-c',
+                 "UPDATE articulo SET fechasalida = DATE '2020-12-31' WHERE clave = 'SW00001'"], env)
             with ZipFile(JAR) as archive:
                 domain = archive.read('org/glassfish/embed/domain.xml').decode('utf-8')
             old = '<network-listener port="0" protocol="http-listener" transport="tcp" name="http-listener" thread-pool="http-thread-pool" enabled="false" />'
@@ -154,9 +187,10 @@ def main():
                        TIENDASW_DB_USER='tiendasw_pruebas_app', TIENDASW_DB_PASSWORD='SoloPrueba123')
             with (root/'glassfish.log').open('w') as log:
                 server = subprocess.Popen([str(JAVA), '-jar', str(JAR), f'--httpPort={http_port}',
-                                           f'--domainConfigFile={root}/domain.xml', str(root/'app.war')],
+                                           f'--domainConfigFile={root}/domain.xml',
+                                           f'deploy --contextroot=/proyecto {root}/app.war'],
                                           cwd=root, env=env, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
-                base = f'http://127.0.0.1:{http_port}/'
+                base = f'http://127.0.0.1:{http_port}/proyecto/'
                 visitante = Browser(base)
                 for _ in range(60):
                     if server.poll() is not None:
@@ -169,11 +203,41 @@ def main():
                 else:
                     raise RuntimeError('GlassFish no estuvo disponible en 60 segundos')
                 assert 'txtCve' in page, 'No se renderizó el login'
+                status, page = visitante.request('')
+                assert status == 200 and 'SOFT W' in page, 'No se resolvió la página de bienvenida'
+                _, page = visitante.request('/faces/index.xhtml')
+                assert 'SOFT W' in page and 'Consultar catálogo' in page, 'No se renderizó la plantilla inicial'
+                for resource in Forms(page).resources:
+                    assert '/faces/images/' not in resource and '/faces/estilos/' not in resource, f'Ruta relativa incorrecta: {resource}'
+                    visitante.opener.open(urljoin(base, resource), timeout=10).close()
+                for view in ('registrarCliente.xhtml', 'consultarCatalogo_1.xhtml', 'consultarCatalogo_2.xhtml'):
+                    status, _ = visitante.request('/faces/' + view)
+                    assert status == 200, f'No se pudo mostrar {view}: HTTP {status}'
+                _, page = visitante.request('/faces/consultarCatalogo.xhtml')
+                assert 'SW00001' in page and 'SW00013' not in page, 'No se renderizó el catálogo público'
+                assert 'Modificar' not in page and 'Eliminar' not in page and 'Agregar' not in page, 'Visitante vio acciones administrativas'
+                assert '2020-12-31' in page, 'La fecha de fin de año no se mostró correctamente'
+                pictures = [resource for resource in Forms(page).resources if '/imagenes/' in resource]
+                assert len(pictures) == 12, 'Faltan imágenes del catálogo'
+                for resource in set(pictures):
+                    assert '/faces/imagenes/' not in resource, f'Ruta de imagen incorrecta: {resource}'
+                    visitante.opener.open(urljoin(base, resource), timeout=10).close()
                 administrador, cliente = Browser(base), Browser(base)
                 status, page = administrador.login('adminprueba', 'Prueba123')
                 assert status == 200 and 'adminprueba' in page, f'Falló login de administrador: HTTP {status}'
                 status, page = cliente.login('cliente01', 'Prueba123')
                 assert status == 200 and 'cliente01' in page, f'Falló login de cliente: HTTP {status}'
+                _, page = cliente.request('/faces/consultarCatalogo.xhtml')
+                ids = Forms(page).ids
+                checks = [item for item in ids if item.endswith(':checkbox')]
+                amounts = [item for item in ids if item.endswith(':nCantidad')]
+                assert len(checks) == 12 and len(set(checks)) == 12, 'Casillas de cliente ausentes o con identificadores duplicados'
+                assert len(amounts) == 12 and len(set(amounts)) == 12, 'Cantidades de cliente ausentes o con identificadores duplicados'
+                assert 'Modificar' not in page and 'Eliminar' not in page, 'Cliente vio acciones administrativas'
+                assert page.count('El producto aún no sale a la venta') == 1, 'Aviso de fecha futura incorrecto'
+                _, page = cliente.request('/faces/consultarCatalogo_2.xhtml')
+                checks = [item for item in Forms(page).ids if item.endswith(':checkbox')]
+                assert len(checks) == 12 and len(set(checks)) == 12, 'Casillas duplicadas en la variante de catálogo'
                 for browser, own, other in ((administrador, 'adminprueba', 'cliente01'), (cliente, 'cliente01', 'adminprueba')):
                     _, page = browser.request('/faces/index.xhtml')
                     assert own in page and other not in page and 'Logout' in page, 'Sesiones mezcladas'
@@ -181,8 +245,10 @@ def main():
                     assert own in page and other not in page, 'Sesión no conservada al navegar'
                 _, page = visitante.request('/faces/index.xhtml')
                 assert 'adminprueba' not in page and 'cliente01' not in page and 'Logout' not in page
-                status, _ = visitante.login('adminprueba', 'Prueba124')
-                assert status in (200, 404), f'Respuesta inesperada al login incorrecto: HTTP {status}'
+                status, page = visitante.login('adminprueba', 'Prueba124')
+                assert status == 200 and 'Usuario o contraseña incorrectos' in page, 'No se informó el login incorrecto'
+                status, page = visitante.login('ab', 'Prueba123')
+                assert status == 200 and 'mensajes' in page, 'No se mostró la validación del usuario'
                 _, page = visitante.request('/faces/index.xhtml')
                 assert 'adminprueba' not in page and 'Logout' not in page, 'Un login incorrecto inició sesión'
                 _, page = administrador.request('/faces/consultarCatalogo.xhtml')
@@ -198,6 +264,67 @@ def main():
                 assert status == 200 and 'insertar' in page and 'txtClave' in page, 'No se conservó el estado de edición CDI'
                 _, page = administrador.request('/faces/articuloEdicion.xhtml')
                 assert 'insertar' in page and 'txtClave' in page, 'El estado de edición no persistió entre peticiones'
+                status, page = administrador.seleccionar('Windows 7 Ultimate', view='consultarCatalogo_2.xhtml')
+                assert status == 200 and 'SW00002' in page, 'La variante no abrió el artículo seleccionado'
+                status, page = administrador.seleccionar('Office 2010')
+                assert status == 200 and 'modificar' in page and '2020-12-31' in page, 'No se abrió la edición con la fecha correcta'
+                _, page = administrador.request('/faces/articuloEdicion.xhtml')
+                assert '2020-12-31' in page and 'SW00001' in page, 'El artículo seleccionado no se conservó'
+                status, page = administrador.seleccionar('Windows 7 Ultimate')
+                assert status == 200 and 'SW00002' in page, 'Al cambiar de artículo se mantuvo el anterior'
+                _, page = administrador.request('/faces/consultarCatalogo.xhtml')
+                form = next(form for form in Forms(page).forms if form['attrs'].get('id') == 'articulos')
+                fields = {x['name']: x.get('value', '') for x in form['inputs'] if x.get('name') and x.get('type') == 'hidden'}
+                add = next(x for x in form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Agregar')
+                fields[add['name']] = 'Agregar'
+                _, page = administrador.request(form['attrs']['action'], fields)
+                add_form = next(form for form in Forms(page).forms
+                                if any(x.get('name', '').endswith(':txtClave') for x in form['inputs']))
+                new_key = next(x for x in add_form['inputs'] if x.get('name', '').endswith(':txtClave'))
+                assert new_key.get('value', '') == '', 'El formulario de alta conserva el artículo anterior'
+                status, page = administrador.seleccionar('Office 2010')
+                assert status == 200 and 'SW00001' in page, 'No se volvió a cargar el artículo seleccionado'
+                edit_form = next(form for form in Forms(page).forms
+                                 if any(x.get('name', '').endswith(':txtNombre') for x in form['inputs']))
+                fields = {x['name']: x.get('value', '') for x in edit_form['inputs']
+                          if x.get('name') and 'disabled' not in x and x.get('type') in ('hidden', 'text')}
+                fields.update({x['attrs']['name']: x['value'] for x in edit_form['textareas']
+                               if x['attrs'].get('name') and 'disabled' not in x['attrs']})
+                nombre = next(key for key in fields if key.endswith(':txtNombre'))
+                fields[nombre] = 'Office 2010 Prueba'
+                submit = next(x for x in edit_form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Modificar')
+                fields[submit['name']] = submit['value']
+                fecha_field = next(key for key in fields if key.endswith(':txtFecha'))
+                invalid = {**fields, fecha_field: '2020-02-30'}
+                status, error_page = administrador.request(edit_form['attrs']['action'], invalid)
+                assert status == 200 and 'mensajes' in error_page and 'txtFecha' in error_page, 'No se mostró el error de fecha inválida'
+                _, page = administrador.request('/faces/articuloEdicion.xhtml')
+                edit_form = next(form for form in Forms(page).forms
+                                 if any(x.get('name', '').endswith(':txtNombre') for x in form['inputs']))
+                fields = {x['name']: x.get('value', '') for x in edit_form['inputs']
+                          if x.get('name') and 'disabled' not in x and x.get('type') in ('hidden', 'text')}
+                fields.update({x['attrs']['name']: x['value'] for x in edit_form['textareas']
+                               if x['attrs'].get('name') and 'disabled' not in x['attrs']})
+                fields[next(key for key in fields if key.endswith(':txtNombre'))] = 'Office 2010 Prueba'
+                submit = next(x for x in edit_form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Modificar')
+                fields[submit['name']] = submit['value']
+                status, page = administrador.request(edit_form['attrs']['action'], fields)
+                assert status == 200 and 'id="articulos"' in page and 'Office 2010 Prueba' in page, 'No se completó la modificación del artículo'
+                dato = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                            "SELECT fechasalida || '|' || nombre FROM articulo WHERE clave = 'SW00001'"], env).strip()
+                assert dato == '2020-12-31|Office 2010 Prueba', f'El artículo guardado no coincide: {dato}'
+                status, page = administrador.seleccionar('Office 2010 Prueba', accion='Eliminar')
+                assert status == 200 and 'eliminar' in page and '2020-12-31' in page, 'No se abrió la confirmación de baja'
+                delete_form = next(form for form in Forms(page).forms
+                                   if any(x.get('type') == 'submit' and x.get('value') == 'Eliminar' for x in form['inputs']))
+                fields = {x['name']: x.get('value', '') for x in delete_form['inputs'] if x.get('name') and x.get('type') == 'hidden'}
+                submit = next(x for x in delete_form['inputs'] if x.get('type') == 'submit' and x.get('value') == 'Eliminar')
+                fields[submit['name']] = 'Eliminar'
+                status, page = administrador.request(delete_form['attrs']['action'], fields)
+                assert status == 200 and 'id="articulos"' in page and 'Office 2010 Prueba' not in page, 'No volvió al catálogo tras la baja'
+                baja = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                            "SELECT bajalogica FROM articulo WHERE clave = 'SW00001'"], env).strip()
+                assert baja == '1', 'La operación no registró una baja lógica'
                 admin_session = next((cookie.value for cookie in administrador.cookies if cookie.name == 'JSESSIONID'), None)
                 assert admin_session, 'No se encontró la cookie de sesión del administrador'
                 status, _ = administrador.logout()
@@ -206,7 +333,7 @@ def main():
                 assert 'adminprueba' not in page and 'Logout' not in page, 'La sesión no se cerró'
                 _, page = cliente.request('/faces/index.xhtml')
                 assert 'cliente01' in page and 'Logout' in page, 'Cerrar una sesión afectó a la otra'
-                replay = Request(urljoin(base, '/faces/index.xhtml'), headers={'Cookie': f'JSESSIONID={admin_session}'})
+                replay = Request(urljoin(base, 'faces/index.xhtml'), headers={'Cookie': f'JSESSIONID={admin_session}'})
                 with build_opener().open(replay, timeout=10) as response:
                     page = response.read().decode('utf-8', errors='replace')
                 assert 'adminprueba' not in page and 'Logout' not in page, 'La cookie anterior siguió autenticada'
@@ -214,7 +341,7 @@ def main():
                 assert status == 200, f'Falló logout del cliente: HTTP {status}'
                 _, page = cliente.request('/faces/index.xhtml')
                 assert 'cliente01' not in page and 'Logout' not in page, 'La sesión del cliente no se cerró'
-                print('OK: login válido e inválido, catálogo, edición, sesiones aisladas y logout en GlassFish 7.1.1 y PostgreSQL 16 temporales.')
+                print('OK: vistas, recursos, validaciones, edición, baja lógica y sesiones en GlassFish 7.1.1 y PostgreSQL 16 temporales.')
         finally:
             if server is not None:
                 server.terminate()

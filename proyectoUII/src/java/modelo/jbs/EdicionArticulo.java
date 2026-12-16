@@ -59,7 +59,16 @@ public class EdicionArticulo implements Serializable {
         return sRet;
     }
     public String getOpe() { return sOpe; }
-    public void setOpe(String sOpe) { this.sOpe = sOpe; }
+    public void setOpe(String sOpe) {
+        this.sOpe = sOpe;
+        if ("insertar".equals(sOpe)) {
+            claveArticulo = "";
+            oArticulo = new Articulo();
+        }
+    }
     public String getClaveArticulo(){ return claveArticulo; }
-    public void setClaveArticulo(String pclave) { this.claveArticulo=pclave; }
+    public void setClaveArticulo(String pclave) {
+        this.claveArticulo = pclave;
+        this.oArticulo = new Articulo();
+    }
 }
