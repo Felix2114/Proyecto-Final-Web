@@ -524,6 +524,10 @@ def main():
                 invalid = {**fields, fecha_field: '2020-02-30'}
                 status, error_page = administrador.request(edit_form['attrs']['action'], invalid)
                 assert status == 200 and 'mensajes' in error_page and 'txtFecha' in error_page, 'No se mostró el error de fecha inválida'
+                fecha_anterior = run([*psql, '-d', 'tiendasw_pruebas', '-At', '-c',
+                                      "SELECT fechasalida FROM articulo WHERE clave='SW00001'"], env).strip()
+                assert fecha_anterior == '2020-12-31', 'La fecha inválida modificó la base'
+                print('OK: fecha inválida rechazada sin modificar la base.')
                 _, page = administrador.request('/faces/articuloEdicion.xhtml')
                 edit_form = next(form for form in Forms(page).forms
                                  if any(x.get('name', '').endswith(':txtNombre') for x in form['inputs']))

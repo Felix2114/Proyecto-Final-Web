@@ -23,6 +23,8 @@ class ValidadoresTest {
         assertThrows(ValidatorException.class, () -> validador.validate(null, null, "ab"));
         assertThrows(ValidatorException.class, () -> validador.validate(null, null, "a".repeat(21)));
         assertThrows(ValidatorException.class, () -> validador.validate(null, null, "abc-1"));
+        assertThrows(ValidatorException.class, () -> validador.validate(null, null, "ab c"));
+        assertThrows(ValidatorException.class, () -> validador.validate(null, null, "óscar"));
     }
 
     @Test
@@ -33,6 +35,7 @@ class ValidadoresTest {
         assertThrows(ValidatorException.class, () -> validador.validate(null, null, "12345"));
         assertThrows(ValidatorException.class, () -> validador.validate(null, null, "a".repeat(13)));
         assertThrows(ValidatorException.class, () -> validador.validate(null, null, "clave-1"));
+        assertThrows(ValidatorException.class, () -> validador.validate(null, null, "123 456"));
     }
 
     @Test
@@ -41,5 +44,13 @@ class ValidadoresTest {
         assertDoesNotThrow(() -> validador.validate(null, null, new GregorianCalendar(2024, 1, 29).getTime()));
         assertThrows(ValidatorException.class,
                 () -> validador.validate(null, null, new GregorianCalendar(10000, 0, 1).getTime()));
+    }
+
+    @Test
+    void fechaAceptaDiaBisiestoYTransicionDeAnio() {
+        var validador = new ValidarFechaSalida();
+        assertDoesNotThrow(() -> validador.validate(null, null, new GregorianCalendar(2020, 1, 29).getTime()));
+        assertDoesNotThrow(() -> validador.validate(null, null, new GregorianCalendar(2020, 11, 31).getTime()));
+        assertDoesNotThrow(() -> validador.validate(null, null, new GregorianCalendar(2021, 0, 1).getTime()));
     }
 }

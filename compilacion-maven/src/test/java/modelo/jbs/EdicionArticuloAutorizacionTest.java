@@ -81,4 +81,15 @@ class EdicionArticuloAutorizacionTest {
         assertEquals("failure", edicion(admin, "desconocida", articulo).almacena());
         verifyNoInteractions(articulo);
     }
+
+    @Test
+    void administradorRecibeFalloSiNoSeModificoNingunaFila() throws Exception {
+        Identificado admin = new Identificado();
+        admin.setUsuario(new Usuario());
+        Articulo articulo = mock(Articulo.class);
+        when(articulo.modificar()).thenReturn(0);
+        assertEquals("failure", edicion(admin, "modificar", articulo).almacena());
+        verify(articulo).modificar();
+        verifyNoMoreInteractions(articulo);
+    }
 }
